@@ -27,7 +27,7 @@ from PyQt6.QtWidgets import (
 
 from .audio import PcmFramer, convert_capture, level_percent
 from .client import AsrStreamClient, RecorderConfig
-from .storage import TranscriptCsvWriter
+from .storage import SessionArchive
 
 ASSET_DIRS = (
     Path(__file__).resolve().parents[2] / "assets",
@@ -232,7 +232,8 @@ class RecorderWindow(QMainWindow):
         self._client: ClientThread | None = None
         self._mic: MicCapture | None = None
         self._started_at = 0.0
-        self._csv = TranscriptCsvWriter()
+        self._active_cfg: RecorderConfig | None = None
+        self._csv = SessionArchive()
         self.subtitle = SubtitleOverlay()
 
         self.setWindowTitle("灵枢-录音器")
@@ -519,13 +520,9 @@ class RecorderWindow(QMainWindow):
             QMessageBox.warning(self, "地址无效", "后端地址需以 ws:// 或 wss:// 开头")
             return
 
-        try:
-            csv_path = self._csv.start()
-        except OSError as exc:
-            QMessageBox.critical(self, "无法保存转写", f"CSV 文件创建失败：{exc}")
-            return
-        self.csv_label.setText(f"CSV：{csv_path.name}")
-        self.csv_label.setToolTip(str(csv_path))
+        self._active_cfg = cfg
+        self.csv_label.setText("Session：等待音频")
+        self.csv_label.setToolTip("收到 ready 并开始采集后创建 audio.wav / segments.csv")
 
         self._client = ClientThread(cfg, self)
         self._client.event.connect(self._on_event)
@@ -542,10 +539,27 @@ class RecorderWindow(QMainWindow):
         self.status.setText("连接中…")
 
     def _start_mic(self) -> None:
-        if self._mic is not None or self._client is None:
+        if self._mic is not None or self._client is None or self._active_cfg is None:
             return
 
+        session_dir = None
+        try:
+            session_dir = self._csv.start(
+                self._active_cfg.url,
+                self._active_cfg.mode,
+                self._active_cfg.lang,
+            )
+            self._csv.start_audio()
+        except OSError as exc:
+            self.status.setText(f"无法创建录音文件：{exc}")
+            self.stop_recording()
+            return
+        if session_dir is not None:
+            self.csv_label.setText(f"Session：{session_dir.name}")
+            self.csv_label.setToolTip(str(session_dir))
+
         self._mic = MicCapture(self._selected_device(), self)
+        self._mic.frame_ready.connect(self._write_audio)
         self._mic.frame_ready.connect(self._client.send_audio)
         self._mic.level_changed.connect(self.level.setValue)
         self._mic.failed.connect(self._on_failed)
@@ -556,6 +570,12 @@ class RecorderWindow(QMainWindow):
         self._started_at = time.monotonic()
         self._timer.start()
         self.status.setText("录音中")
+
+    def _write_audio(self, pcm: bytes) -> None:
+        try:
+            self._csv.write_pcm(pcm)
+        except OSError as exc:
+            self.status.setText(f"音频写入失败：{exc}")
 
     def stop_recording(self) -> None:
         if self._mic is not None:
@@ -570,6 +590,7 @@ class RecorderWindow(QMainWindow):
             self._client = None
 
         self._csv.close()
+        self._active_cfg = None
         self._timer.stop()
         self.level.setValue(0)
         self.record_btn.setEnabled(True)
@@ -580,7 +601,7 @@ class RecorderWindow(QMainWindow):
         self.device.setEnabled(True)
         if self.status.text().startswith(("连接", "录音")):
             if self._csv.path is not None:
-                self.status.setText(f"已停止；CSV 已保存：{self._csv.path.name}")
+                self.status.setText(f"已停止；Session 已保存：{self._csv.path.name}")
             else:
                 self.status.setText("已停止")
 

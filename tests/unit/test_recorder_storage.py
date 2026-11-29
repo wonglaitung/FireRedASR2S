@@ -1,9 +1,11 @@
 from __future__ import annotations
 
 import csv
+import json
+import wave
 from pathlib import Path
 
-from firered_recorder.storage import CSV_FIELDS, TranscriptCsvWriter, default_transcript_dir
+from firered_recorder.storage import CSV_FIELDS, SessionArchive, default_session_dir
 
 
 def read_csv(path: Path) -> list[dict]:
@@ -11,33 +13,44 @@ def read_csv(path: Path) -> list[dict]:
         return list(csv.DictReader(handle))
 
 
-def test_writer_persists_final_rows(tmp_path: Path) -> None:
-    writer = TranscriptCsvWriter(tmp_path)
-    path = writer.start()
-    writer.write(1000, 2500, "我聽日同Alice開會")
-    writer.write(3000, 4200, "記得帶laptop")
-    writer.close()
+def test_session_archive_persists_audio_and_segments(tmp_path: Path) -> None:
+    archive = SessionArchive(tmp_path)
+    session_dir = archive.start("ws://127.0.0.1:8000/ws", "balanced", "auto")
+    archive.start_audio()
+    archive.write_pcm(b"\x00\x00" * 1600)
+    archive.write(1000, 2500, "我聽日同Alice開會")
+    archive.write(3000, 4200, "記得帶laptop")
+    archive.close()
 
-    rows = read_csv(path)
-    assert [row["text"] for row in rows] == ["我聽日同Alice開會", "記得帶laptop"]
+    rows = read_csv(session_dir / "segments.csv")
+    assert [row["asr_text"] for row in rows] == ["我聽日同Alice開會", "記得帶laptop"]
     assert rows[0]["start_ms"] == "1000"
     assert rows[0]["end_ms"] == "2500"
+    assert rows[0]["review_status"] == "pending"
     assert set(rows[0]) == set(CSV_FIELDS)
+    with wave.open(str(session_dir / "audio.wav"), "rb") as wav:
+        assert wav.getframerate() == 16000
+        assert wav.getnchannels() == 1
+        assert wav.getsampwidth() == 2
+        assert wav.getnframes() == 1600
+    meta = json.loads((session_dir / "session.json").read_text(encoding="utf-8"))
+    assert meta["session_id"] == session_dir.name
+    assert meta["audio"] == "audio.wav"
 
 
-def test_writer_creates_a_new_session_file(tmp_path: Path) -> None:
-    writer = TranscriptCsvWriter(tmp_path)
-    first = writer.start()
-    writer.write(0, 100, "第一句")
-    second = writer.start()
-    writer.write(0, 100, "第二句")
-    writer.close()
+def test_session_archive_creates_a_new_folder(tmp_path: Path) -> None:
+    archive = SessionArchive(tmp_path)
+    first = archive.start()
+    archive.write(0, 100, "第一句")
+    second = archive.start()
+    archive.write(0, 100, "第二句")
+    archive.close()
 
     assert first != second
-    assert read_csv(first)[0]["text"] == "第一句"
-    assert read_csv(second)[0]["text"] == "第二句"
+    assert read_csv(first / "segments.csv")[0]["asr_text"] == "第一句"
+    assert read_csv(second / "segments.csv")[0]["asr_text"] == "第二句"
 
 
-def test_default_transcript_dir_can_be_overridden(tmp_path: Path, monkeypatch) -> None:
+def test_default_session_dir_can_be_overridden(tmp_path: Path, monkeypatch) -> None:
     monkeypatch.setenv("FIRERED_RECORDER_DATA_DIR", str(tmp_path))
-    assert default_transcript_dir() == tmp_path
+    assert default_session_dir() == tmp_path

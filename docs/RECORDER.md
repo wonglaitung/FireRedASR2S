@@ -1,6 +1,6 @@
 # 灵枢-录音器（桌面录音转写器）
 
-> 版本：v2.4
+> 版本：v2.5
 > 目标：在本项目内做一个**独立桌面录音器**：麦克风录音 → WebSocket 推流 → 后端逐句返回文字 → 窗口内流式展示。
 
 ---
@@ -56,18 +56,35 @@ sequenceDiagram
 
 **分层原则**：录音器只负责采集、推流、展示；模型与切分全在后端。二者通过 WebSocket 协议解耦，换后端不影响窗口。
 
-### 4.1 本地 CSV 持久化
+### 4.1 本地 Session 存档
 
-每条 `final` 到达时立即追加一行并 `flush`，不等到关闭窗口。
+每场录音一个目录：
 
-- 默认目录：**录音器所在目录下的 `transcripts/`**
-  - 源码运行：项目根目录 `transcripts/`
-  - PyInstaller：`FireRedRecorder.exe` 同目录下的 `transcripts/`
-- **每场录音一个文件**，文件名 `recorder-YYYYMMDD-HHMMSS-xxxxxx.csv`；新录音不会覆盖旧文件
-- 编码：`UTF-8 with BOM`，方便 Excel 打开
-- 字段：`start_ms, end_ms, text`
-- 「清空」只清空窗口显示，不删除 CSV
+```text
+sessions/
+└── 20261128-220000-abcdef/
+    ├── audio.wav       # 16k/16bit/mono
+    ├── segments.csv    # 人工校对
+    └── session.json    # 元数据
+```
+
+- 默认目录：**录音器所在目录下的 `sessions/`**
+  - 源码运行：项目根目录 `sessions/`
+  - PyInstaller：`FireRedRecorder.exe` 同目录下的 `sessions/`
+- `audio.wav`：整场逐帧写入，约 115MB/小时
+- `segments.csv`：每条 `final` 一行，UTF-8 with BOM
+- 字段：`start_ms, end_ms, asr_text, corrected_text, review_status`
+- 人工只改 `corrected_text`，状态改 `approved`
+- 「清空」只清窗口显示，不删除 session
 - 可用环境变量 `FIRERED_RECORDER_DATA_DIR` 覆盖目录
+
+生成训练清单：
+
+```bash
+PYTHONPATH=src python3 scripts/export_train_jsonl.py sessions/<id>
+```
+
+只导出 `review_status=approved` 且 `corrected_text` 非空的行到 `train.jsonl`。
 
 ---
 
@@ -84,7 +101,7 @@ sequenceDiagram
 | R7 | 无窗口 `--file` 模式，便于自动化测试与无麦克风环境验证 |
 | R8 | 窗口/标题图标使用 `assets/icon.svg`、`assets/icon-small.svg` |
 | R9 | 新 `final` 追加后自动滚到最底部 |
-| R10 | 每条 `final` 立即写入本地 CSV；关闭窗口后保留 |
+| R10 | 每场录音保存 `audio.wav` + `segments.csv` + `session.json`；关闭窗口后保留 |
 | R11 | 转写区优先；连接配置默认收起，点击「连接设置」展开 |
 | R12 | 会议字幕模式：顶部两行、置顶、半透明、鼠标穿透；任务栏恢复主窗口 |
 
