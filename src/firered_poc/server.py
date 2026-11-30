@@ -50,6 +50,7 @@ def create_app(config_path: str = "configs/app.yaml") -> FastAPI:
     engine = build_asr(cfg.asr)
     post = Postprocessor(cfg.postprocess)
     active = {"connections": 0}
+    idle_timeout = float(cfg.server.websocket_idle_timeout_s)
 
     async def _log_connections() -> None:
         interval = float(cfg.server.connection_log_interval_s)
@@ -92,7 +93,20 @@ def create_app(config_path: str = "configs/app.yaml") -> FastAPI:
 
         try:
             while True:
-                message = await websocket.receive()
+                try:
+                    if idle_timeout > 0:
+                        message = await asyncio.wait_for(
+                            websocket.receive(), timeout=idle_timeout
+                        )
+                    else:
+                        message = await websocket.receive()
+                except asyncio.TimeoutError:
+                    print(
+                        f"[connections] idle timeout session={session_id}",
+                        flush=True,
+                    )
+                    await websocket.close(code=1001)
+                    break
                 if message.get("type") == "websocket.disconnect":
                     break
 

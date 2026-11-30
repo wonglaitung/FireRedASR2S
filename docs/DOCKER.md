@@ -1,6 +1,6 @@
 # FireRedASR2S 后端 Docker 镜像
 
-> 版本：v1.7
+> 版本：v1.8
 > 目标：把后端依赖、配置和模型打包成镜像，服务器只需 `docker run` 即可提供 WebSocket API。
 > 录音器仍在 Windows/本机独立运行，通过 `ws://<宿主机IP>:8000/ws` 连接。
 
@@ -229,14 +229,14 @@ docker run -d --gpus all \
   --name firered-asr-gpu \
   -p 8000:8000 \
   --cpus=4 \
-  --memory=8g \
-  --memory-swap=8g \
+  --memory=16g \
+  --memory-swap=16g \
   --shm-size=2g \
   --restart unless-stopped \
   firered-asr:gpu
 ```
 
-- 4 路短句：**4 核 / 8GB** 足够。
+- 4 路短句：**4 核 / 16GB**；8GB 在模型加载阶段可能 OOM。
 - 会议长流或更稳：CPU 提到 **6 核**。
 - Docker 默认不限制 CPU/内存，会按需占用宿主机资源；生产建议显式限制。
 - 当前仍是单模型串行推理，4 路以上不会线性扩展。
