@@ -6,8 +6,10 @@ import json
 import logging
 import logging.config
 import socket
+import time
 import uuid
 from contextlib import asynccontextmanager, suppress
+from datetime import datetime
 
 import uvicorn
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
@@ -18,15 +20,25 @@ from .postprocess import Postprocessor
 from .segmenter import Segment
 from .session import Session, build_session
 
-logger = logging.getLogger(__name__)
+logger = logging.getLogger("firered_poc.server")
+
+class IsoFormatter(logging.Formatter):
+    def formatTime(self, record: logging.LogRecord, datefmt: str | None = None) -> str:
+        moment = datetime.fromtimestamp(record.created).astimezone()
+        return (
+            moment.strftime("%Y-%m-%dT%H:%M:%S")
+            + f".{int(record.msecs):03d}"
+            + moment.strftime("%z")
+        )
+
 
 LOG_CONFIG = {
     "version": 1,
     "disable_existing_loggers": False,
     "formatters": {
         "default": {
-            "format": "%(asctime)s.%(msecs)03d %(levelname)-8s [%(name)s] %(message)s",
-            "datefmt": "%Y-%m-%d %H:%M:%S",
+            "()": "firered_poc.server.IsoFormatter",
+            "format": "%(asctime)s %(levelname)-8s [%(name)s] %(message)s",
         }
     },
     "handlers": {
@@ -56,23 +68,58 @@ async def _send_segment(
     post: Postprocessor,
     segment: Segment,
     segment_id: int,
+    session_id: str,
 ) -> None:
+    started = time.monotonic()
+    logger.info(
+        "event=asr_start session_id=%s segment_id=%s start_ms=%s end_ms=%s bytes=%s",
+        session_id,
+        segment_id,
+        segment.start_ms,
+        segment.end_ms,
+        len(segment.pcm),
+    )
     try:
         result = await asyncio.to_thread(engine.transcribe, segment.pcm, segment.sample_rate)
     except Exception as exc:  # pragma: no cover - runtime failure path
         logger.exception(
-            "ASR failed segment_id=%s start_ms=%s end_ms=%s",
+            "event=asr_failed session_id=%s segment_id=%s start_ms=%s end_ms=%s "
+            "error_type=%s elapsed_ms=%s",
+            session_id,
             segment_id,
             segment.start_ms,
             segment.end_ms,
+            type(exc).__name__,
+            int((time.monotonic() - started) * 1000),
         )
         await websocket.send_json(
-            {"type": "error", "code": "ASR_FAILED", "message": str(exc)}
+            {
+                "type": "error",
+                "code": "ASR_FAILED",
+                "message": "语音识别失败，请稍后重试",
+            }
         )
         return
     text = post.process(result.text)
+    elapsed_ms = int((time.monotonic() - started) * 1000)
     if not text:
+        logger.info(
+            "event=asr_empty session_id=%s segment_id=%s elapsed_ms=%s",
+            session_id,
+            segment_id,
+            elapsed_ms,
+        )
         return
+    logger.info(
+        "event=asr_final session_id=%s segment_id=%s start_ms=%s end_ms=%s "
+        "chars=%s elapsed_ms=%s",
+        session_id,
+        segment_id,
+        segment.start_ms,
+        segment.end_ms,
+        len(text),
+        elapsed_ms,
+    )
     await websocket.send_json(
         {
             "type": "final",
@@ -98,7 +145,11 @@ def create_app(config_path: str = "configs/app.yaml") -> FastAPI:
             return
         while True:
             await asyncio.sleep(interval)
-            logger.info("connections active=%s", active["connections"])
+            logger.info(
+                "event=connections_active active=%s max=%s",
+                active["connections"],
+                max_connections,
+            )
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI):
@@ -126,7 +177,7 @@ def create_app(config_path: str = "configs/app.yaml") -> FastAPI:
         if max_connections > 0 and active["connections"] >= max_connections:
             await websocket.accept()
             logger.warning(
-                "connection rejected reason=max_connections active=%s max=%s",
+                "event=ws_rejected reason=max_connections active=%s max=%s",
                 active["connections"],
                 max_connections,
             )
@@ -146,6 +197,13 @@ def create_app(config_path: str = "configs/app.yaml") -> FastAPI:
         session: Session | None = None
         session_id = uuid.uuid4().hex
         segment_id = 0
+        audio_bytes = 0
+        logger.info(
+            "event=ws_connected session_id=%s active=%s max=%s",
+            session_id,
+            active["connections"],
+            max_connections,
+        )
 
         try:
             await websocket.accept()
@@ -158,7 +216,11 @@ def create_app(config_path: str = "configs/app.yaml") -> FastAPI:
                     else:
                         message = await websocket.receive()
                 except asyncio.TimeoutError:
-                    logger.warning("connection idle timeout session=%s", session_id)
+                    logger.warning(
+                        "event=ws_idle_timeout session_id=%s timeout_s=%s",
+                        session_id,
+                        idle_timeout,
+                    )
                     await websocket.close(code=1001)
                     break
                 if message.get("type") == "websocket.disconnect":
@@ -173,25 +235,54 @@ def create_app(config_path: str = "configs/app.yaml") -> FastAPI:
                     if kind == "start":
                         session = build_session(cfg)
                         segment_id = 0
+                        audio_bytes = 0
+                        logger.info(
+                            "event=session_start session_id=%s mode=%s lang=%s",
+                            session_id,
+                            payload.get("mode", ""),
+                            payload.get("lang", ""),
+                        )
                         await websocket.send_json({"type": "ready", "session_id": session_id})
                     elif kind == "stop":
+                        flushed = 0
                         if session is not None:
                             for segment in session.flush():
                                 segment_id += 1
+                                flushed += 1
                                 await _send_segment(
-                                    websocket, engine, post, segment, segment_id
+                                    websocket, engine, post, segment, segment_id, session_id
                                 )
+                        logger.info(
+                            "event=session_stop session_id=%s audio_bytes=%s "
+                            "segments=%s",
+                            session_id,
+                            audio_bytes,
+                            flushed,
+                        )
                         await websocket.send_json({"type": "stopped", "session_id": session_id})
                         break
                 elif data is not None and session is not None:
+                    audio_bytes += len(data)
                     for segment in session.push_pcm(data):
                         segment_id += 1
-                        await _send_segment(websocket, engine, post, segment, segment_id)
+                        await _send_segment(
+                            websocket, engine, post, segment, segment_id, session_id
+                        )
         except WebSocketDisconnect:
-            pass
+            logger.info("event=ws_disconnected session_id=%s", session_id)
+        except Exception:
+            logger.exception("event=ws_failed session_id=%s", session_id)
+            raise
         finally:
             session = None
             active["connections"] -= 1
+            logger.info(
+                "event=ws_closed session_id=%s active=%s max=%s audio_bytes=%s",
+                session_id,
+                active["connections"],
+                max_connections,
+                audio_bytes,
+            )
 
     return app
 
@@ -257,7 +348,15 @@ def main(argv: list[str] | None = None) -> int:
     cfg = AppConfig.load(args.config)
     host = args.host or cfg.server.host
     port = args.port or cfg.server.port
-    logger.info("startup\n%s", format_startup_banner(cfg, host, port))
+    logger.info(
+        "event=server_startup backend=%s max_ws=%s idle_timeout_s=%s "
+        "hard_max_segment_ms=%s",
+        cfg.asr.backend,
+        cfg.server.max_ws_connections,
+        cfg.server.websocket_idle_timeout_s,
+        cfg.vad.hard_max_segment_ms,
+    )
+    print(format_startup_banner(cfg, host, port), flush=True)
     uvicorn.run(
         create_app(args.config),
         host=host,

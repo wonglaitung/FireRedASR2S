@@ -87,7 +87,7 @@ class MicCapture(QObject):
             self.failed.emit("无法启动麦克风")
             return False
         logger.info(
-            "microphone started device=%s rate=%s channels=%s format=%s",
+            "event=mic_started device=%s rate=%s channels=%s format=%s",
             device.description(),
             fmt.sampleRate(),
             fmt.channelCount(),
@@ -227,6 +227,7 @@ class ClientThread(QThread):
         self._client = AsrStreamClient(cfg, self.event.emit)
 
     def run(self) -> None:
+        logger.info("event=client_thread_start")
         try:
             asyncio.run(self._client.run())
         except Exception as exc:  # pragma: no cover - runtime failure path
@@ -254,6 +255,7 @@ class RecorderWindow(QMainWindow):
         self._csv = SessionArchive()
         self._audio_frames = 0
         self._status_override: str | None = None
+        self._session_id = "-"
         self.subtitle = SubtitleOverlay()
 
         self.setWindowTitle("灵枢-录音器")
@@ -559,11 +561,12 @@ class RecorderWindow(QMainWindow):
         self._segments = []
         self._audio_frames = 0
         self._status_override = None
+        self._session_id = "-"
         self.transcript.clear()
         self.subtitle.set_lines([])
         self._active_cfg = cfg
         logger.info(
-            "start requested url=%s mode=%s lang=%s",
+            "event=record_start url=%s mode=%s lang=%s",
             cfg.url,
             cfg.mode,
             cfg.lang,
@@ -603,7 +606,12 @@ class RecorderWindow(QMainWindow):
             self.stop_recording()
             return
         if session_dir is not None:
-            logger.info("session directory created: %s", session_dir)
+            self._session_id = self._csv.session_id
+            logger.info(
+                "event=session_created session_id=%s path=%s",
+                self._session_id,
+                session_dir,
+            )
             self.csv_label.setText(f"Session：{session_dir.name}")
             self.csv_label.setToolTip(str(session_dir))
             self.storage_label.setText(f"保存位置：{session_dir}")
@@ -636,13 +644,21 @@ class RecorderWindow(QMainWindow):
             return
         self._audio_frames += 1
         if self._audio_frames % 500 == 0:
-            logger.info("audio progress frames=%s", self._audio_frames)
+            logger.info(
+                "event=audio_progress session_id=%s frames=%s",
+                self._session_id,
+                self._audio_frames,
+            )
 
     def stop_recording(self) -> None:
         if self._stopping:
             logger.info("stop ignored: already stopping")
             return
-        logger.info("stop requested frames=%s", self._audio_frames)
+        logger.info(
+            "event=record_stop session_id=%s frames=%s",
+            self._session_id,
+            self._audio_frames,
+        )
         self._stopping = True
 
         if self._mic is not None:
@@ -669,7 +685,12 @@ class RecorderWindow(QMainWindow):
         self._client.stop()
 
     def _finish_stop(self) -> None:
-        logger.info("finish stop session=%s frames=%s", self._csv.path, self._audio_frames)
+        logger.info(
+            "event=record_finished session_id=%s path=%s frames=%s",
+            self._session_id,
+            self._csv.path,
+            self._audio_frames,
+        )
         client = self._client
         self._client = None
         if client is not None:
@@ -707,7 +728,12 @@ class RecorderWindow(QMainWindow):
         elif kind == "error":
             code = event.get("code", "")
             message = event.get("message", "")
-            logger.error("backend error code=%s message=%s", code, message)
+            logger.error(
+                "event=backend_error session_id=%s code=%s message=%s",
+                self._session_id,
+                code,
+                message,
+            )
             if code == "SERVER_BUSY":
                 max_connections = event.get("max", 3)
                 self._status_override = (
@@ -727,7 +753,8 @@ class RecorderWindow(QMainWindow):
         start_ms = int(event.get("start_ms", 0))
         end_ms = int(event.get("end_ms", start_ms))
         logger.info(
-            "final segment start_ms=%s end_ms=%s chars=%s",
+            "event=asr_final session_id=%s start_ms=%s end_ms=%s chars=%s",
+            self._session_id,
             start_ms,
             end_ms,
             len(text),
@@ -790,13 +817,18 @@ class RecorderWindow(QMainWindow):
         super().changeEvent(event)
 
     def _on_failed(self, message: str) -> None:
-        logger.error("recorder failure: %s", message)
+        logger.error(
+            "event=recorder_failed session_id=%s message=%s",
+            self._session_id,
+            message,
+        )
         self._status_override = f"错误：{message}"
         self.status.setText(self._status_override)
         if self._client is not None or self._mic is not None:
             self.stop_recording()
 
     def _on_client_finished(self) -> None:
+        logger.info("event=client_finished session_id=%s", self._session_id)
         self._finish_stop()
 
     def _tick(self) -> None:
@@ -812,7 +844,7 @@ class RecorderWindow(QMainWindow):
         QDesktopServices.openUrl(QUrl.fromLocalFile(str(path)))
 
     def closeEvent(self, event) -> None:  # noqa: N802
-        logger.info("window close requested")
+        logger.info("event=window_close session_id=%s", self._session_id)
         self.stop_recording()
         if self._client is not None:
             self._client.wait(10000)

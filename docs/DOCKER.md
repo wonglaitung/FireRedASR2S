@@ -1,6 +1,6 @@
 # FireRedASR2S 后端 Docker 镜像
 
-> 版本：v1.15
+> 版本：v1.16
 > 目标：把后端依赖、配置和模型打包成镜像，服务器只需 `docker run` 即可提供 WebSocket API。
 > 录音器仍在 Windows/本机独立运行，通过 `ws://<宿主机IP>:8000/ws` 连接。
 
@@ -298,6 +298,37 @@ PYTHONPATH=src python3 -m firered_recorder \
 | 说明 | 生产构建默认 `MODELS=aed`；模型下载步骤依赖网络，首次构建需等待 |
 
 > 本机 8000 端口已被其他容器占用，验证时使用 `-p 8100:8000`；实际部署按宿主机端口调整。
+
+### 8.2 日志格式与排障字段
+
+后端统一使用 **ISO 8601 时间 + 级别 + logger + 结构化 key=value**：
+
+```text
+2026-11-30T12:00:00.123+0800 INFO     [firered_poc.server] event=asr_final session_id=... segment_id=3 start_ms=1200 end_ms=3400 chars=18 elapsed_ms=842
+```
+
+必带字段：
+
+| 字段 | 含义 |
+|---|---|
+| `event` | 事件名：`ws_connected`、`ws_rejected`、`session_start`、`asr_start`、`asr_final`、`asr_failed`、`ws_closed` 等 |
+| `session_id` | 一次 WebSocket 录音会话的追踪 ID；后端生成，返回 `ready`，前端后续日志复用 |
+| `segment_id` | 单次 ASR 请求序号 |
+| `start_ms` / `end_ms` | 音频段在会话内的起止时间 |
+| `chars` | 识别结果字符数；**不记录正文** |
+| `elapsed_ms` | 段级耗时 |
+| `active` / `max` | 当前连接数/上限 |
+| `error_type` | 异常类型；完整堆栈只进日志，不回传客户端 |
+
+排障顺序：
+
+```bash
+docker logs --tail 200 firered-asr-gpu 2>&1 | grep 'event='
+docker logs --tail 200 firered-asr-gpu 2>&1 | grep 'event=asr_failed'
+docker logs --tail 200 firered-asr-gpu 2>&1 | grep 'session_id=<id>'
+```
+
+不记录密码、令牌、PII 或转写正文；错误响应只返回通用提示，不泄露堆栈/SQL/框架细节。
 
 ---
 

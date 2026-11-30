@@ -70,6 +70,15 @@ class FireRedTorchASR:
             elm_weight=cfg.elm_weight,
         )
         self._recognizer = FireRedAsr2.from_pretrained("aed", str(model_dir), asr_config)
+        logger.info(
+            "event=model_loaded backend=firered_aed_torch model_dir=%s "
+            "use_gpu=%s use_half=%s beam=%s nbest=%s",
+            model_dir,
+            cfg.use_gpu,
+            cfg.use_half,
+            cfg.beam_size,
+            cfg.nbest,
+        )
         self._lm = None
         if cfg.lm_path:
             lm_path = Path(cfg.lm_path).expanduser()
@@ -199,7 +208,8 @@ class FireRedTorchASR:
                 torch.cuda.empty_cache()
                 if torch.cuda.is_available():
                     logger.info(
-                        "gpu after inference allocated=%.2fGiB reserved=%.2fGiB",
+                        "event=gpu_after_inference allocated_gib=%.2f "
+                        "reserved_gib=%.2f",
                         torch.cuda.memory_allocated() / 2**30,
                         torch.cuda.memory_reserved() / 2**30,
                     )

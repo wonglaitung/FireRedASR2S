@@ -41,6 +41,7 @@ class AsrStreamClient:
     def __init__(self, cfg: RecorderConfig, on_event: Callable[[dict], None]):
         self.cfg = cfg
         self.on_event = on_event
+        self.session_id = "-"
         self._outbox: queue.Queue[bytes | None] = queue.Queue()
 
     def send(self, pcm: bytes) -> None:
@@ -50,7 +51,7 @@ class AsrStreamClient:
         self._outbox.put(None)
 
     async def run(self) -> None:
-        logger.info("websocket connecting %s", self.cfg.url)
+        logger.info("event=ws_connect url=%s", self.cfg.url)
         saw_busy = False
         try:
             async with websockets.connect(
@@ -62,7 +63,7 @@ class AsrStreamClient:
                 ping_interval=None,
                 close_timeout=10,
             ) as ws:
-                logger.info("websocket connected")
+                logger.info("event=ws_connected")
                 await ws.send(json.dumps(start_message(self.cfg)))
                 sender = asyncio.create_task(self._send_loop(ws))
                 try:
@@ -71,21 +72,28 @@ class AsrStreamClient:
                             event = json.loads(raw)
                         except json.JSONDecodeError:
                             continue
-                        logger.info("event type=%s", event.get("type"))
+                        if event.get("type") == "ready":
+                            self.session_id = str(event.get("session_id", ""))
+                        logger.info(
+                            "event=ws_event type=%s session_id=%s code=%s",
+                            event.get("type", ""),
+                            event.get("session_id", self.session_id) or "-",
+                            event.get("code", ""),
+                        )
                         if event.get("code") == "SERVER_BUSY":
                             saw_busy = True
                         self.on_event(event)
                         if event.get("type") == "stopped":
                             break
                 finally:
-                    logger.info("websocket closing")
+                    logger.info("event=ws_closing session_id=%s", self.session_id)
                     self._outbox.put(None)
                     sender.cancel()
                     await asyncio.gather(sender, return_exceptions=True)
         except ConnectionClosed as exc:
             close_code = exc.rcvd.code if exc.rcvd is not None else None
             if close_code == 1013:
-                logger.warning("server rejected connection: busy")
+                logger.warning("event=ws_busy close_code=1013")
                 if not saw_busy:
                     self.on_event(
                         {
@@ -95,13 +103,14 @@ class AsrStreamClient:
                         }
                     )
                 return
+            logger.error("event=ws_failed close_code=%s", close_code)
             raise
 
     async def _send_loop(self, ws) -> None:
         while True:
             item = await asyncio.to_thread(self._outbox.get)
             if item is None:
-                logger.info("sending stop")
+                logger.info("event=ws_stop session_id=%s", self.session_id)
                 await ws.send(json.dumps({"type": "stop"}))
                 return
             await ws.send(item)

@@ -6,7 +6,7 @@ Last updated: 2026-11-30
 - 正式方案 v1.3：默认 FireRedASR2-AED；LLM 仅作为后续精度升级路径，当前不接入。
 - **单引擎 AED**：已删除 CTC（配置、下载、Adapter 分支、对比脚本、文档），避免误用；不引入 FunASR。
 - **POC MVP 已跑通**：WAV + WebSocket 两条链路，真实 FireRedASR2-AED。
-- **桌面录音器已实现并打包**：PyQt6 + WebSocket 客户端；Windows v0.12.0 已由 GitHub Actions 产出。
+- **桌面录音器已实现并打包**：PyQt6 + WebSocket 客户端；v0.12.0 已有 Windows 包，v0.13.0 日志改造源码待构建。
 - **验证集已准备**：`eval/yue/` 20 条粤语、`eval/en/` 20 条英文、`eval/yue_en/` 100 条 MCE、`eval/yue_en_spont/` 153 条 WSYue 自發、`eval/yue_en_dictation/` 100 条 SwitchLingua 听写代理。
 - **GPU Docker 已构建**：`firered-asr:gpu`，官方 AED + 本地缓存；最多 3 个 WS 连接；镜像 tar 已导出。
 - **官方 AED PyTorch Adapter 已接入**：BF16 + beam10，验证集整体优于 sherpa int8。
@@ -34,14 +34,14 @@ Last updated: 2026-11-30
 
 ## 已完成
 - 编码规约已从 `/data/smart-hub/docs/convention/` 复制到 `docs/convention/`；`AGENTS.md` 与 `docs/README.md` 已建立引用。
-- `README.md` v3.20：按当前状态重写：官方 AED、GPU Docker、最多 3 个 WS 连接、听写/字幕双模式、FLAC/CSV、文本后处理、录音器日志、空闲连接、显存上限、cache 释放、后端时间戳、10s 硬切与压力脚本。
+- `README.md` v3.21：按当前状态重写：官方 AED、GPU Docker、最多 3 个 WS 连接、听写/字幕双模式、FLAC/CSV、文本后处理、统一日志字段、空闲连接、显存上限、cache 释放、10s 硬切与压力脚本。
 - `docs/README.md` v1.1：文档索引与推荐阅读顺序。
-- `docs/ARCHITECTURE.md` v1.6：三语（粤/普/英 + 混说）、精度优先方案、3 连接与串行推理边界。
-- `docs/POC.md` v3.10：AED-only POC、官方 AED 对照、端到端、MCE/WSYue/听写代理验证与 n-best LM。
-- `docs/EVOLUTION.md` v1.1：从第一版 POC 到当前阶段的完整技术演化与生产化经验。
+- `docs/ARCHITECTURE.md` v1.7：三语（粤/普/英 + 混说）、精度优先方案、3 连接与串行推理边界、日志可观测性。
+- `docs/POC.md` v3.11：AED-only POC、官方 AED 对照、端到端、MCE/WSYue/听写代理验证与 n-best LM。
+- `docs/EVOLUTION.md` v1.2：从第一版 POC 到当前阶段的完整技术演化与生产化经验。
 - `docs/DATA.md` v1.0：个人听写/会议全文的采集、标注、划分与校验规范。
-- `docs/RECORDER.md` v2.12：灵枢-录音器 UI、听写/字幕双模式、停止保留窗口、每场 FLAC/CSV、人工校对与 JSONL 导出、3 连接上限提示与客户端经验。
-- `docs/DOCKER.md` v1.15：AED-only 镜像、端口、模型挂载、3 连接上限、压力测试与运行经验。
+- `docs/RECORDER.md` v2.13：灵枢-录音器 UI、听写/字幕双模式、停止保留窗口、每场 FLAC/CSV、人工校对与 JSONL 导出、3 连接上限提示、客户端经验与日志字段。
+- `docs/DOCKER.md` v1.16：AED-only 镜像、端口、模型挂载、3 连接上限、压力测试、运行经验与日志格式。
 - **删除 CTC**：`configs/app_ctc.yaml`、`scripts/compare_backends.py`、sherpa CTC 分支、CTC 下载逻辑均移除。
 - 验证集：
   - `eval/yue/`：words.hk，CC BY 4.0，20 条纯粤语。
@@ -53,7 +53,7 @@ Last updated: 2026-11-30
 - 录音器：`src/firered_recorder/`（PyQt6 + QtMultimedia + WebSocket）。
 - 打包：`scripts/build_recorder.py`、`.github/workflows/build-recorder.yml`；Windows exe 已产出。
 - Docker：`Dockerfile`（AED-only）、`Dockerfile.local`（只复制 AED/Silero/标点）、`scripts/build_docker_local.sh`。
-- 质量门禁：`ruff check .` PASS；`pytest` 76 passed。
+- 质量门禁：`ruff check .` PASS；`pytest` 78 passed。
 - 报告：`/tmp/opencode/reports/`。
 
 ## 待办
@@ -80,6 +80,7 @@ Last updated: 2026-11-30
 - [ ] 工程化：server 重试/超时、并发压测、生产部署。
 
 ## 经验教训
+- 日志不齐/格式不统一会直接拖慢定位：统一 `event= key=value`、ISO 时间、`session_id`、段 ID、耗时和异常类型；错误堆栈只进日志，不把正文/PII 写入日志。
 - 单测通过 != 真实前端通过：CPU sherpa/短音频/无长连接的测试覆盖不到 GPU AED、长段和 Qt 生命周期。
 - 显存看峰值与缓存，不是权重：BF16 权重 2.2GB，8.78s 峰值约 11.3GB，18.9s 长段曾 OOM；先做 10s 硬切和 cache 释放，再谈量化。
 - 连接并发 != 推理并发：3 个 WS 连接共享一个全局锁，ASR 串行；第 4 个连接必须显式 `SERVER_BUSY`/1013。
@@ -94,7 +95,7 @@ Last updated: 2026-11-30
 - `eval/en` 是 native English，不是香港口音英文。
 - AED CPU 推理较慢；官方 beam/LM 需要 GPU 更合适。
 - 当前 3 连接上限是连接数，不是推理并行度；推理仍串行。
-- 录音器包只含客户端，不含后端与模型；当前版本 v0.12.0。
+- 录音器包只含客户端，不含后端与模型；当前源码 v0.13.0，Windows 包待构建。
 - 当前容器无真实麦克风；录音器麦克风链路仅做设备枚举/格式转换/offscreen GUI 验证。
 - 未做代码签名；Windows SmartScreen 可能拦截。
-- 本仓库当前 pytest 为 76 passed（含严格评测、LM、官方 AED/Docker、数据校验、录音器 FLAC/CSV/字幕/日志、文本后处理、空闲连接、3 连接上限、显存上限、cache 释放、长时 WS 压力脚本与前端异常回归）。
+- 本仓库当前 pytest 为 78 passed（含严格评测、LM、官方 AED/Docker、数据校验、录音器 FLAC/CSV/字幕/日志、文本后处理、空闲连接、3 连接上限、显存上限、cache 释放、长时 WS 压力脚本与前端异常回归）。

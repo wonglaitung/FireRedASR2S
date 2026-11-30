@@ -50,7 +50,17 @@ def _qt_message_handler(mode, context, message: str) -> None:
         QtMsgType.QtFatalMsg: logging.CRITICAL,
     }.get(mode, logging.INFO)
     location = f"{context.file}:{context.line}" if context.file else ""
-    logger.log(level, "%s %s", location, message)
+    logger.log(level, "event=qt location=%s message=%s", location, message)
+
+
+class IsoFormatter(logging.Formatter):
+    def formatTime(self, record: logging.LogRecord, datefmt: str | None = None) -> str:
+        moment = datetime.fromtimestamp(record.created).astimezone()
+        return (
+            moment.strftime("%Y-%m-%dT%H:%M:%S")
+            + f".{int(record.msecs):03d}"
+            + moment.strftime("%z")
+        )
 
 
 def setup_logging() -> Path | None:
@@ -65,8 +75,9 @@ def setup_logging() -> Path | None:
 
     _LOG_FILE = handle
     _LOG_PATH = path
-    formatter = logging.Formatter(
-        "%(asctime)s %(levelname)s [%(threadName)s] %(name)s: %(message)s"
+    formatter = IsoFormatter(
+        "%(asctime)s %(levelname)-8s [%(threadName)s] "
+        "[%(name)s] %(message)s"
     )
     file_handler = logging.StreamHandler(handle)
     file_handler.setFormatter(formatter)
@@ -81,26 +92,31 @@ def setup_logging() -> Path | None:
 
     def excepthook(exc_type, exc_value, exc_tb):
         logging.getLogger("firered_recorder").critical(
-            "uncaught exception\n%s",
+            "event=uncaught_exception\n%s",
             "".join(traceback.format_exception(exc_type, exc_value, exc_tb)),
         )
         sys.__excepthook__(exc_type, exc_value, exc_tb)
 
     def thread_excepthook(args):
         logging.getLogger("firered_recorder").critical(
-            "uncaught thread exception in %s",
+            "event=uncaught_thread_exception thread=%s",
             args.thread.name if args.thread else "unknown",
             exc_info=(args.exc_type, args.exc_value, args.exc_traceback),
         )
 
     sys.excepthook = excepthook
     threading.excepthook = thread_excepthook
-    atexit.register(lambda: logging.getLogger("firered_recorder").info("process exit"))
+    atexit.register(
+        lambda: logging.getLogger("firered_recorder").info("event=process_exit")
+    )
     logging.getLogger("firered_recorder").info(
-        "logging started version=%s pid=%s python=%s",
+        "event=logging_start version=%s pid=%s python=%s platform=%s "
+        "log_path=%s",
         __version__,
         os.getpid(),
         sys.executable,
+        sys.platform,
+        path,
     )
     return path
 
