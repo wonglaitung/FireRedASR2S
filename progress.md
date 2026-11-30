@@ -71,7 +71,7 @@ Last updated: 2026-11-30
 - [x] 3 路并发实测：8.78s 音频约 3.5s，CPU 峰值约 1.46 核、内存约 4.36GB。
 - [x] GitHub Actions `build-recorder` 构建 v0.12.0 成功（run 46426117154，artifact 约 104MB）。
 - [x] GitHub Actions `build-recorder` 构建 v0.13.0 成功（run 46436662629，artifact 约 104MB；日志可追踪版本）。
-- [x] Docker GPU 镜像重新导出（含统一日志）：`dist/firered-asr-gpu.tar.gz`，sha256 `9ceb1af8daa23ae4cbea2f9a1f4817c9ecfcf5a4fd93819d62db1c71e80f6e64`。
+- [x] Docker GPU 镜像重新导出（含统一日志）：`dist/firered-asr-gpu.tar.gz`，sha256 `f763d4839cbc6ef5d1d0ea0c4659a86af4b617c3bee45f5c3f7c9d5139f55655`。
 - [x] 后端每 30s 打印 `[connections] active=N`；`/health` 返回 `active_connections`。
 - [ ] 采集个人听写 pilot 100–200 条，并用单句 harness 跑基线。
 - [ ] 采集会议 pilot 3 场，并用全文/切分 harness 跑基线。
