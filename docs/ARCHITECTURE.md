@@ -468,7 +468,7 @@ vad:
   max_end_silence_ms: 550      # accuracy: 550
   min_speech_ms: 250
   soft_max_segment_ms: 12000   # accuracy: 20000
-  hard_max_segment_ms: 20000   # accuracy: 30000
+  hard_max_segment_ms: 15000   # accuracy: 30000
   segment_overlap_ms: 400      # accuracy: 600
 
 asr:

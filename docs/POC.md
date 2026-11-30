@@ -1,6 +1,6 @@
 # FireRedASR2S POC 设计与 MVP 范围
 
-> 版本：v3.7
+> 版本：v3.8
 > 目标：用最小闭环验证 **音频 → 句级文字**，并明确 MVP 要实现的功能、技术选型与验收标准。
 > 状态：**POC MVP 已实现并跑通**（WAV + WebSocket，真实 FireRedASR2）；默认 AED；已接入 Silero VAD、句段合并、标点/ITN/繁简后处理。
 
@@ -182,7 +182,7 @@ vad:
   post_roll_ms: 500
   max_end_silence_ms: 550
   min_speech_ms: 250
-  hard_max_segment_ms: 20000
+  hard_max_segment_ms: 15000
   merge_gap_ms: 1200        # 相邻句段间隔 ≤ 此值时合并（仅文件模式）
 
 postprocess:

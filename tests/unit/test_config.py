@@ -13,7 +13,7 @@ def test_load_repo_config() -> None:
     assert cfg.audio.frame_samples == 320
     assert cfg.vad.max_end_silence_ms == 550
     assert cfg.vad.pre_roll_ms == 500
-    assert cfg.vad.hard_max_segment_ms == 20000
+    assert cfg.vad.hard_max_segment_ms == 15000
     assert cfg.vad.backend == "silero"
     assert cfg.asr.backend == "firered_aed"
     assert cfg.asr.encoder
