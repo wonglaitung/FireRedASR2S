@@ -7,6 +7,7 @@ import os
 import sys
 import tempfile
 import threading
+import traceback
 from datetime import datetime
 from pathlib import Path
 
@@ -79,7 +80,8 @@ def setup_logging() -> Path | None:
 
     def excepthook(exc_type, exc_value, exc_tb):
         logging.getLogger("firered_recorder").critical(
-            "uncaught exception", exc_info=(exc_type, exc_value, exc_tb)
+            "uncaught exception\n%s",
+            "".join(traceback.format_exception(exc_type, exc_value, exc_tb)),
         )
         sys.__excepthook__(exc_type, exc_value, exc_tb)
 
