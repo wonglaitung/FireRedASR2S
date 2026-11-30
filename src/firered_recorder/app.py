@@ -701,6 +701,11 @@ class RecorderWindow(QMainWindow):
         elif kind == "partial":
             self.draft.setText(f"正在识别：{event.get('text', '')}")
         elif kind == "error":
+            logger.error(
+                "backend error code=%s message=%s",
+                event.get("code", ""),
+                event.get("message", ""),
+            )
             self.status.setText(f"错误：{event.get('message', '')}")
             self.stop_recording()
         elif kind == "stopped":

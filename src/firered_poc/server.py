@@ -3,6 +3,8 @@ from __future__ import annotations
 import argparse
 import asyncio
 import json
+import logging
+import logging.config
 import socket
 import uuid
 from contextlib import asynccontextmanager, suppress
@@ -16,6 +18,37 @@ from .postprocess import Postprocessor
 from .segmenter import Segment
 from .session import Session, build_session
 
+logger = logging.getLogger(__name__)
+
+LOG_CONFIG = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "formatters": {
+        "default": {
+            "format": "%(asctime)s.%(msecs)03d %(levelname)-8s [%(name)s] %(message)s",
+            "datefmt": "%Y-%m-%d %H:%M:%S",
+        }
+    },
+    "handlers": {
+        "default": {
+            "class": "logging.StreamHandler",
+            "formatter": "default",
+            "stream": "ext://sys.stdout",
+        }
+    },
+    "loggers": {
+        "uvicorn": {"handlers": ["default"], "level": "INFO", "propagate": False},
+        "uvicorn.error": {"handlers": ["default"], "level": "INFO", "propagate": False},
+        "uvicorn.access": {"handlers": ["default"], "level": "INFO", "propagate": False},
+        "firered_poc": {"handlers": ["default"], "level": "INFO", "propagate": False},
+    },
+    "root": {"handlers": ["default"], "level": "INFO"},
+}
+
+
+def configure_logging() -> None:
+    logging.config.dictConfig(LOG_CONFIG)
+
 
 async def _send_segment(
     websocket: WebSocket,
@@ -27,6 +60,12 @@ async def _send_segment(
     try:
         result = await asyncio.to_thread(engine.transcribe, segment.pcm, segment.sample_rate)
     except Exception as exc:  # pragma: no cover - runtime failure path
+        logger.exception(
+            "ASR failed segment_id=%s start_ms=%s end_ms=%s",
+            segment_id,
+            segment.start_ms,
+            segment.end_ms,
+        )
         await websocket.send_json(
             {"type": "error", "code": "ASR_FAILED", "message": str(exc)}
         )
@@ -58,10 +97,7 @@ def create_app(config_path: str = "configs/app.yaml") -> FastAPI:
             return
         while True:
             await asyncio.sleep(interval)
-            print(
-                f"[connections] active={active['connections']}",
-                flush=True,
-            )
+            logger.info("connections active=%s", active["connections"])
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI):
@@ -101,10 +137,7 @@ def create_app(config_path: str = "configs/app.yaml") -> FastAPI:
                     else:
                         message = await websocket.receive()
                 except asyncio.TimeoutError:
-                    print(
-                        f"[connections] idle timeout session={session_id}",
-                        flush=True,
-                    )
+                    logger.warning("connection idle timeout session=%s", session_id)
                     await websocket.close(code=1001)
                     break
                 if message.get("type") == "websocket.disconnect":
@@ -199,14 +232,16 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--port", type=int, default=None)
     args = parser.parse_args(argv)
 
+    configure_logging()
     cfg = AppConfig.load(args.config)
     host = args.host or cfg.server.host
     port = args.port or cfg.server.port
-    print(format_startup_banner(cfg, host, port), flush=True)
+    logger.info("startup\n%s", format_startup_banner(cfg, host, port))
     uvicorn.run(
         create_app(args.config),
         host=host,
         port=port,
+        log_config=None,
         # App-level idle timeout closes stale sessions; disabling protocol pings
         # avoids server-side 1011 keepalive closes during GPU stalls.
         ws_ping_interval=None,

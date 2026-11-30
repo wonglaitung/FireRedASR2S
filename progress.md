@@ -33,7 +33,7 @@ Last updated: 2026-11-27
 - 简单 OOV 词表纠错收益有限：F1 90.3% → 90.8%。
 
 ## 已完成
-- `README.md` v3.16：按当前状态重写：官方 AED、GPU Docker、4 路并发、听写/字幕双模式、FLAC/CSV、文本后处理、录音器日志、空闲连接、显存上限与 cache 释放。
+- `README.md` v3.17：按当前状态重写：官方 AED、GPU Docker、4 路并发、听写/字幕双模式、FLAC/CSV、文本后处理、录音器日志、空闲连接、显存上限、cache 释放与后端时间戳日志。
 - `docs/README.md` v1.0：文档索引与推荐阅读顺序。
 - `docs/ARCHITECTURE.md` v1.4：三语（粤/普/英 + 混说）、精度优先方案。
 - `docs/POC.md` v2.6：AED-only POC、官方 AED 对照、端到端、MCE/WSYue/听写代理验证与 n-best LM。

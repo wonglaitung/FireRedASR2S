@@ -94,19 +94,16 @@ class FireRedTorchASR:
                     env_value,
                 )
         if value <= 0:
-            print("[gpu] memory cap disabled", flush=True)
+            logger.info("gpu memory cap disabled")
             return
         if not 0 < value < 1:
-            print(f"[gpu] invalid memory fraction={value}; cap skipped", flush=True)
+            logger.warning("invalid gpu memory fraction=%s; cap skipped", value)
             return
         if not torch.cuda.is_available():
-            print("[gpu] memory cap requested but CUDA is not available", flush=True)
+            logger.warning("gpu memory cap requested but CUDA is not available")
             return
         torch.cuda.set_per_process_memory_fraction(value, device=0)
-        print(
-            f"[gpu] memory cap fraction={value:.3f} source={source}",
-            flush=True,
-        )
+        logger.info("gpu memory cap fraction=%.3f source=%s", value, source)
 
     @staticmethod
     def _install_torchaudio_stub() -> None:
@@ -201,11 +198,10 @@ class FireRedTorchASR:
 
                 torch.cuda.empty_cache()
                 if torch.cuda.is_available():
-                    print(
-                        "[gpu] after inference "
-                        f"allocated={torch.cuda.memory_allocated() / 2**30:.2f}GiB "
-                        f"reserved={torch.cuda.memory_reserved() / 2**30:.2f}GiB",
-                        flush=True,
+                    logger.info(
+                        "gpu after inference allocated=%.2fGiB reserved=%.2fGiB",
+                        torch.cuda.memory_allocated() / 2**30,
+                        torch.cuda.memory_reserved() / 2**30,
                     )
         return ASRResult(text=best["text"], confidence=best["confidence"])
 
