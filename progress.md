@@ -33,13 +33,13 @@ Last updated: 2026-11-27
 - 简单 OOV 词表纠错收益有限：F1 90.3% → 90.8%。
 
 ## 已完成
-- `README.md` v3.8：按当前状态重写：官方 AED、GPU Docker、4 路并发资源、连接数日志、听写/字幕双模式、WAV/CSV 留存。
+- `README.md` v3.9：按当前状态重写：官方 AED、GPU Docker、4 路并发资源、连接数日志、听写/字幕双模式、WAV/CSV 留存与保存位置。
 - `docs/README.md` v1.0：文档索引与推荐阅读顺序。
 - `docs/ARCHITECTURE.md` v1.3：三语（粤/普/英 + 混说）、精度优先方案。
 - `docs/POC.md` v2.6：AED-only POC、官方 AED 对照、端到端、MCE/WSYue/听写代理验证与 n-best LM。
 - `docs/EVOLUTION.md` v1.0：从第一版 POC 到当前阶段的完整技术演化。
 - `docs/DATA.md` v1.0：个人听写/会议全文的采集、标注、划分与校验规范。
-- `docs/RECORDER.md` v2.5：灵枢-录音器 UI、听写/字幕双模式、每场 WAV/CSV、人工校对与 JSONL 导出。
+- `docs/RECORDER.md` v2.6：灵枢-录音器 UI、听写/字幕双模式、停止保留窗口、每场 WAV/CSV、人工校对与 JSONL 导出。
 - `docs/DOCKER.md` v1.3：AED-only 镜像、端口、模型挂载。
 - **删除 CTC**：`configs/app_ctc.yaml`、`scripts/compare_backends.py`、sherpa CTC 分支、CTC 下载逻辑均移除。
 - 验证集：

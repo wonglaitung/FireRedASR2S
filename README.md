@@ -1,6 +1,6 @@
 # FireRedASR2S
 
-> 版本：v3.8
+> 版本：v3.9
 > 精度优先的粤语 / 普通话 / 英文句级语音转写系统，附桌面录音器与 Docker 后端。
 
 ---
@@ -12,7 +12,7 @@
 | 后端推理 | 官方 FireRedASR2-AED PyTorch，BF16，beam10；CPU 保留 sherpa ONNX 路径 |
 | 句级切分 | Silero VAD + pre/post roll + 句段合并 |
 | 后处理 | CT-Transformer 标点 + 保守 ITN + OpenCC 繁简 |
-| 桌面录音器 | PyQt6；听写/会议字幕双模式；转写区优先；自动滚底；同步保存 WAV + CSV |
+| 桌面录音器 | PyQt6；听写/会议字幕双模式；停止后窗口保留；显示保存位置；保存 WAV + CSV |
 | 后端 Docker | GPU 镜像使用官方 AED + 本地模型/代码缓存；CPU 镜像保留 sherpa |
 | 数据与评测 | 5 套验证集；严格英文 P/R/F1 + 混合 CER |
 | 本地留存 | 录音器目录下 `sessions/<id>/`：`audio.wav` + `segments.csv` + `session.json` |

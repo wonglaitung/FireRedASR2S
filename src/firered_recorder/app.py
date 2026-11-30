@@ -5,8 +5,8 @@ import sys
 import time
 from pathlib import Path
 
-from PyQt6.QtCore import QEvent, QObject, Qt, QThread, QTimer, pyqtSignal
-from PyQt6.QtGui import QFont, QFontMetrics, QIcon, QTextCursor
+from PyQt6.QtCore import QEvent, QObject, Qt, QThread, QTimer, QUrl, pyqtSignal
+from PyQt6.QtGui import QDesktopServices, QFont, QFontMetrics, QIcon, QTextCursor
 from PyQt6.QtMultimedia import QAudioFormat, QAudioSource, QMediaDevices
 from PyQt6.QtWidgets import (
     QApplication,
@@ -27,7 +27,7 @@ from PyQt6.QtWidgets import (
 
 from .audio import PcmFramer, convert_capture, level_percent
 from .client import AsrStreamClient, RecorderConfig
-from .storage import SessionArchive
+from .storage import SessionArchive, default_session_dir
 
 ASSET_DIRS = (
     Path(__file__).resolve().parents[2] / "assets",
@@ -412,12 +412,22 @@ class RecorderWindow(QMainWindow):
         transcript_header.addWidget(self.csv_label)
         transcript_layout.addLayout(transcript_header)
 
+        self.storage_label = QLabel(f"保存位置：{default_session_dir()}")
+        self.storage_label.setObjectName("hint")
+        self.storage_label.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+        self.storage_label.setWordWrap(True)
+        transcript_layout.addWidget(self.storage_label)
+
         self.transcript = QTextEdit()
         self.transcript.setReadOnly(True)
         self.transcript.setPlaceholderText("转写文字会显示在这里…")
         transcript_layout.addWidget(self.transcript, 1)
 
         bottom = QHBoxLayout()
+        self.open_folder_btn = QPushButton("打开保存目录")
+        self.open_folder_btn.setObjectName("secondary")
+        self.open_folder_btn.clicked.connect(self._open_storage_dir)
+        bottom.addWidget(self.open_folder_btn)
         bottom.addStretch(1)
         self.clear_btn = QPushButton("清空文本")
         self.clear_btn.setObjectName("secondary")
@@ -557,6 +567,8 @@ class RecorderWindow(QMainWindow):
         if session_dir is not None:
             self.csv_label.setText(f"Session：{session_dir.name}")
             self.csv_label.setToolTip(str(session_dir))
+            self.storage_label.setText(f"保存位置：{session_dir}")
+            self.storage_label.setToolTip(str(session_dir))
 
         self._mic = MicCapture(self._selected_device(), self)
         self._mic.frame_ready.connect(self._write_audio)
@@ -684,6 +696,11 @@ class RecorderWindow(QMainWindow):
 
     def _copy(self) -> None:
         QApplication.clipboard().setText(self.transcript.toPlainText())
+
+    def _open_storage_dir(self) -> None:
+        path = self._csv.path or default_session_dir()
+        path.mkdir(parents=True, exist_ok=True)
+        QDesktopServices.openUrl(QUrl.fromLocalFile(str(path)))
 
     def closeEvent(self, event) -> None:  # noqa: N802
         self.stop_recording()
