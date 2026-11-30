@@ -54,8 +54,10 @@ class AsrStreamClient:
             self.cfg.url,
             max_size=None,
             open_timeout=10,
-            ping_interval=30,
-            ping_timeout=60,
+            # The backend can be busy on GPU; avoid client-side keepalive
+            # closing a long recording due a transient stall.
+            ping_interval=None,
+            close_timeout=10,
         ) as ws:
             logger.info("websocket connected")
             await ws.send(json.dumps(start_message(self.cfg)))

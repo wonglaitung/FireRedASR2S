@@ -250,6 +250,7 @@ class RecorderWindow(QMainWindow):
         self._stopping = False
         self._active_cfg: RecorderConfig | None = None
         self._segments: list[dict] = []
+        self._retired_clients: list[ClientThread] = []
         self._csv = SessionArchive()
         self._audio_frames = 0
         self.subtitle = SubtitleOverlay()
@@ -670,7 +671,10 @@ class RecorderWindow(QMainWindow):
         client = self._client
         self._client = None
         if client is not None:
-            client.deleteLater()
+            # Keep the QThread alive briefly so queued signals/events can finish
+            # before the C++ object is destroyed.
+            self._retired_clients.append(client)
+            QTimer.singleShot(30000, lambda c=client: self._delete_retired_client(c))
 
         self._csv.close()
         self._active_cfg = None
@@ -769,6 +773,11 @@ class RecorderWindow(QMainWindow):
             self.subtitle_btn.blockSignals(False)
             self.subtitle_btn.setText("会议字幕")
         super().changeEvent(event)
+
+    def _delete_retired_client(self, client: ClientThread) -> None:
+        if client in self._retired_clients and not client.isRunning():
+            self._retired_clients.remove(client)
+            client.deleteLater()
 
     def _on_failed(self, message: str) -> None:
         logger.error("recorder failure: %s", message)
