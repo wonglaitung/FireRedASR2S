@@ -68,6 +68,7 @@ Last updated: 2026-11-27
 - [x] GPU Docker 配置：官方 AED + 本地模型/代码缓存。已构建 `firered-asr:gpu`，健康检查与录音器 E2E 通过；本机因 Docker Hub 基础镜像拉取超时，使用本地 `vllm-app` CUDA 基础镜像，镜像约 30.4GB。
 - [x] 3 连接上限：后端 3 个连接成功，第 4 个 `SERVER_BUSY`/1013；前端保留提示不自动重试。
 - [x] 3 路并发实测：8.78s 音频约 3.5s，CPU 峰值约 1.46 核、内存约 4.36GB。
+- [x] GitHub Actions `build-recorder` 构建 v0.12.0 成功（run 46426117154，artifact 约 104MB）。
 - [x] 后端每 30s 打印 `[connections] active=N`；`/health` 返回 `active_connections`。
 - [ ] 采集个人听写 pilot 100–200 条，并用单句 harness 跑基线。
 - [ ] 采集会议 pilot 3 场，并用全文/切分 harness 跑基线。
