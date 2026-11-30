@@ -3,9 +3,10 @@ from __future__ import annotations
 import csv
 import importlib.util
 import json
-import wave
 from pathlib import Path
 from types import ModuleType
+
+import soundfile as sf
 
 ROOT = Path(__file__).resolve().parents[2]
 _SPEC = importlib.util.spec_from_file_location(
@@ -20,11 +21,13 @@ _SPEC.loader.exec_module(_MODULE)
 def test_export_only_approved_rows(tmp_path: Path) -> None:
     session = tmp_path / "20261128-220000-abcdef"
     session.mkdir()
-    with wave.open(str(session / "audio.wav"), "wb") as handle:
-        handle.setnchannels(1)
-        handle.setsampwidth(2)
-        handle.setframerate(16000)
-        handle.writeframes(b"\x00\x00" * 1600)
+    sf.write(
+        str(session / "audio.flac"),
+        [0.0] * 1600,
+        16000,
+        format="FLAC",
+        subtype="PCM_16",
+    )
     with (session / "segments.csv").open("w", encoding="utf-8-sig", newline="") as handle:
         writer = csv.DictWriter(
             handle,
@@ -56,4 +59,4 @@ def test_export_only_approved_rows(tmp_path: Path) -> None:
     row = json.loads(lines[0])
     assert row["text"] == "校对文本"
     assert row["asr_text"] == "原文"
-    assert row["audio"].endswith("audio.wav")
+    assert row["audio"].endswith("audio.flac")

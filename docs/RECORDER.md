@@ -1,6 +1,6 @@
 # 灵枢-录音器（桌面录音转写器）
 
-> 版本：v2.6
+> 版本：v2.7
 > 目标：在本项目内做一个**独立桌面录音器**：麦克风录音 → WebSocket 推流 → 后端逐句返回文字 → 窗口内流式展示。
 
 ---
@@ -63,7 +63,7 @@ sequenceDiagram
 ```text
 sessions/
 └── 20261128-220000-abcdef/
-    ├── audio.wav       # 16k/16bit/mono
+    ├── audio.flac      # 16k/16bit/mono
     ├── segments.csv    # 人工校对
     └── session.json    # 元数据
 ```
@@ -71,7 +71,7 @@ sessions/
 - 默认目录：**录音器所在目录下的 `sessions/`**
   - 源码运行：项目根目录 `sessions/`
   - PyInstaller：`FireRedRecorder.exe` 同目录下的 `sessions/`
-- `audio.wav`：整场逐帧写入，约 115MB/小时
+- `audio.flac`：整场逐帧写入，无损压缩，约 50–70MB/小时
 - `segments.csv`：每条 `final` 一行，UTF-8 with BOM
 - 字段：`start_ms, end_ms, asr_text, corrected_text, review_status`
 - 人工只改 `corrected_text`，状态改 `approved`
@@ -101,7 +101,7 @@ PYTHONPATH=src python3 scripts/export_train_jsonl.py sessions/<id>
 | R7 | 无窗口 `--file` 模式，便于自动化测试与无麦克风环境验证 |
 | R8 | 窗口/标题图标使用 `assets/icon.svg`、`assets/icon-small.svg` |
 | R9 | 新 `final` 追加后自动滚到最底部 |
-| R10 | 每场录音保存 `audio.wav` + `segments.csv` + `session.json`；关闭窗口后保留 |
+| R10 | 每场录音保存 `audio.flac` + `segments.csv` + `session.json`；关闭窗口后保留 |
 | R13 | 按「停止」只结束录音，不退出窗口；界面显示 session 保存位置 |
 | R11 | 转写区优先；连接配置默认收起，点击「连接设置」展开 |
 | R12 | 会议字幕模式：顶部两行、置顶、半透明、鼠标穿透；任务栏恢复主窗口 |

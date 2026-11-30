@@ -5,9 +5,11 @@ import json
 import os
 import sys
 import uuid
-import wave
 from datetime import datetime
 from pathlib import Path
+
+import numpy as np
+import soundfile as sf
 
 CSV_FIELDS = ["start_ms", "end_ms", "asr_text", "corrected_text", "review_status"]
 
@@ -36,7 +38,7 @@ class SessionArchive:
         self.csv_path: Path | None = None
         self._started_at: str = ""
         self._meta: dict[str, str] = {}
-        self._wav: wave.Wave_write | None = None
+        self._audio: sf.SoundFile | None = None
         self._csv_file = None
         self._csv: csv.DictWriter | None = None
 
@@ -49,7 +51,7 @@ class SessionArchive:
         self._meta = {"url": url, "mode": mode, "lang": lang}
         self.path = self.directory / self.session_id
         self.path.mkdir(parents=True, exist_ok=True)
-        self.audio_path = self.path / "audio.wav"
+        self.audio_path = self.path / "audio.flac"
         self.csv_path = self.path / "segments.csv"
         self._csv_file = self.csv_path.open("w", newline="", encoding="utf-8-sig")
         self._csv = csv.DictWriter(self._csv_file, fieldnames=CSV_FIELDS)
@@ -61,14 +63,21 @@ class SessionArchive:
     def start_audio(self, sample_rate: int = 16000, channels: int = 1) -> None:
         if self.audio_path is None:
             return
-        self._wav = wave.open(str(self.audio_path), "wb")
-        self._wav.setnchannels(channels)
-        self._wav.setsampwidth(2)
-        self._wav.setframerate(sample_rate)
+        self._audio = sf.SoundFile(
+            str(self.audio_path),
+            mode="w",
+            samplerate=sample_rate,
+            channels=channels,
+            format="FLAC",
+            subtype="PCM_16",
+        )
 
     def write_pcm(self, pcm: bytes) -> None:
-        if self._wav is not None:
-            self._wav.writeframes(pcm)
+        if self._audio is None or not pcm:
+            return
+        samples = np.frombuffer(pcm, dtype=np.int16).astype(np.float32) / 32768.0
+        if samples.size:
+            self._audio.write(samples)
 
     def write(self, start_ms: int, end_ms: int, asr_text: str) -> None:
         if self._csv is None or self._csv_file is None:
@@ -85,12 +94,12 @@ class SessionArchive:
         self._csv_file.flush()
 
     def close(self) -> None:
-        if self._wav is not None:
+        if self._audio is not None:
             try:
-                self._wav.close()
+                self._audio.close()
             except Exception:
                 pass
-        self._wav = None
+        self._audio = None
         if self._csv_file is not None:
             self._csv_file.flush()
             self._csv_file.close()
@@ -103,7 +112,7 @@ class SessionArchive:
         payload = {
             "session_id": self.session_id,
             "started_at": self._started_at,
-            "audio": "audio.wav",
+            "audio": "audio.flac",
             "segments": "segments.csv",
             "sample_rate": 16000,
             "channels": 1,

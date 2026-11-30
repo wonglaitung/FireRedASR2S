@@ -16,9 +16,11 @@ def main(argv: list[str] | None = None) -> int:
 
     root = Path(args.session_dir)
     csv_path = root / "segments.csv"
-    audio_path = root / "audio.wav"
+    audio_path = root / "audio.flac"
+    if not audio_path.exists():
+        audio_path = root / "audio.wav"
     if not csv_path.exists() or not audio_path.exists():
-        raise SystemExit(f"missing segments.csv or audio.wav in {root}")
+        raise SystemExit(f"missing segments.csv or audio file in {root}")
 
     output = Path(args.output) if args.output else root / "train.jsonl"
     rows = 0

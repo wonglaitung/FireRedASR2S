@@ -2,8 +2,9 @@ from __future__ import annotations
 
 import csv
 import json
-import wave
 from pathlib import Path
+
+import soundfile as sf
 
 from firered_recorder.storage import CSV_FIELDS, SessionArchive, default_session_dir
 
@@ -28,14 +29,14 @@ def test_session_archive_persists_audio_and_segments(tmp_path: Path) -> None:
     assert rows[0]["end_ms"] == "2500"
     assert rows[0]["review_status"] == "pending"
     assert set(rows[0]) == set(CSV_FIELDS)
-    with wave.open(str(session_dir / "audio.wav"), "rb") as wav:
-        assert wav.getframerate() == 16000
-        assert wav.getnchannels() == 1
-        assert wav.getsampwidth() == 2
-        assert wav.getnframes() == 1600
+    info = sf.info(str(session_dir / "audio.flac"))
+    assert info.samplerate == 16000
+    assert info.channels == 1
+    assert info.subtype == "PCM_16"
+    assert info.frames == 1600
     meta = json.loads((session_dir / "session.json").read_text(encoding="utf-8"))
     assert meta["session_id"] == session_dir.name
-    assert meta["audio"] == "audio.wav"
+    assert meta["audio"] == "audio.flac"
 
 
 def test_session_archive_creates_a_new_folder(tmp_path: Path) -> None:

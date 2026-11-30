@@ -51,7 +51,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.onefile:
         cmd.append("--onefile")
     if not args.no_collect_all:
-        cmd.extend(["--collect-all", "PyQt6"])
+        cmd.extend(["--collect-all", "PyQt6", "--collect-all", "soundfile"])
     cmd.extend(["--add-data", f"{ROOT / 'assets'}{os.pathsep}assets"])
     cmd.append(str(ROOT / "src" / "firered_recorder" / "__main__.py"))
 
