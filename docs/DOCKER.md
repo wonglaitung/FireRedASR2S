@@ -1,6 +1,6 @@
 # FireRedASR2S 后端 Docker 镜像
 
-> 版本：v1.9
+> 版本：v1.10
 > 目标：把后端依赖、配置和模型打包成镜像，服务器只需 `docker run` 即可提供 WebSocket API。
 > 录音器仍在 Windows/本机独立运行，通过 `ws://<宿主机IP>:8000/ws` 连接。
 
@@ -201,7 +201,7 @@ docker run -d --name firered-asr \
 | 项 | 说明 |
 | --- | --- |
 | CPU | CPU 镜像为 sherpa int8；GPU 镜像需 `--gpus all` |
-| GPU | `firered-asr:gpu` 使用 PyTorch CUDA；可用 `FIRERED_GPU_MEMORY_FRACTION` 限制显存上限 |
+| GPU | `firered-asr:gpu` 使用 PyTorch CUDA；可用 `FIRERED_GPU_MEMORY_FRACTION` 限制显存上限；默认每次推理后释放 CUDA cache |
 | 镜像体积 | CPU `SKIP_MODELS=1` 约 289MB；GPU 镜像含 4.7GB 官方权重；本机本地 CUDA 基础镜像构建约 30.4GB，换瘦基础镜像可减小 |
 | 并发 | 单进程 + 单模型；4 路短句实测可用；更高并发需多副本/队列/GPU |
 | 安全 | 无鉴权、无 TLS；仅建议可信局域网 |
@@ -240,6 +240,7 @@ docker run -d --gpus all \
 
 - 4 路短句：**4 核 / 16GB**；8GB 在模型加载阶段可能 OOM。
 - 显存上限可用 `-e FIRERED_GPU_MEMORY_FRACTION=0.75` 覆盖；0.75 在 24GB 卡上约 18GB。
+- 每次推理后 `torch.cuda.empty_cache()`：实测 allocated≈2.2GB、reserved≈2.4GB，空闲整卡约 3.4GB；4 路 8.78s 无 OOM。
 - 会议长流或更稳：CPU 提到 **6 核**。
 - Docker 默认不限制 CPU/内存，会按需占用宿主机资源；生产建议显式限制。
 - 当前仍是单模型串行推理，4 路以上不会线性扩展。

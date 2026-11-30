@@ -36,6 +36,7 @@ asr:
   use_gpu: true
   use_half: true           # BF16 when supported
   gpu_memory_fraction: 0.0  # 0=no cap; can override with FIRERED_GPU_MEMORY_FRACTION
+  clear_cuda_cache_after_infer: true
   beam_size: 10
   nbest: 1
   decode_max_len: 0

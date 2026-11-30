@@ -1,6 +1,6 @@
 # FireRedASR2S
 
-> 版本：v3.15
+> 版本：v3.16
 > 精度优先的粤语 / 普通话 / 英文句级语音转写系统，附桌面录音器与 Docker 后端。
 
 ---
@@ -193,6 +193,7 @@ asr:
   use_gpu: true
   use_half: true
   gpu_memory_fraction: 0.0  # 0=no cap; env can override
+  clear_cuda_cache_after_infer: true
   beam_size: 10
   nbest: 1
 

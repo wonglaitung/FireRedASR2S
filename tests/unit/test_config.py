@@ -57,3 +57,8 @@ def test_websocket_idle_timeout_default() -> None:
 def test_gpu_memory_fraction_default() -> None:
     cfg = AppConfig()
     assert cfg.asr.gpu_memory_fraction == 0.0
+
+
+def test_clear_cuda_cache_default() -> None:
+    cfg = AppConfig()
+    assert cfg.asr.clear_cuda_cache_after_infer is True

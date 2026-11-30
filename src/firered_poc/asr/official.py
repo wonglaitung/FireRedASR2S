@@ -196,6 +196,17 @@ class FireRedTorchASR:
         with self._lock:
             candidates = self._transcribe_nbest(samples, sample_rate)
             best = self._rescore(candidates)
+            if self.cfg.clear_cuda_cache_after_infer:
+                import torch
+
+                torch.cuda.empty_cache()
+                if torch.cuda.is_available():
+                    print(
+                        "[gpu] after inference "
+                        f"allocated={torch.cuda.memory_allocated() / 2**30:.2f}GiB "
+                        f"reserved={torch.cuda.memory_reserved() / 2**30:.2f}GiB",
+                        flush=True,
+                    )
         return ASRResult(text=best["text"], confidence=best["confidence"])
 
 
