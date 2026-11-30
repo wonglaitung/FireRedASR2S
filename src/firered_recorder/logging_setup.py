@@ -13,6 +13,7 @@ from pathlib import Path
 
 from PyQt6.QtCore import QtMsgType, qInstallMessageHandler
 
+from . import __version__
 from .storage import recorder_dir
 
 _LOG_FILE = None
@@ -96,7 +97,10 @@ def setup_logging() -> Path | None:
     threading.excepthook = thread_excepthook
     atexit.register(lambda: logging.getLogger("firered_recorder").info("process exit"))
     logging.getLogger("firered_recorder").info(
-        "logging started pid=%s python=%s", os.getpid(), sys.executable
+        "logging started version=%s pid=%s python=%s",
+        __version__,
+        os.getpid(),
+        sys.executable,
     )
     return path
 
