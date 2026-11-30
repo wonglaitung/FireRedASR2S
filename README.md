@@ -1,6 +1,6 @@
 # FireRedASR2S
 
-> 版本：v3.19
+> 版本：v3.20
 > 精度优先的粤语 / 普通话 / 英文句级语音转写系统，附桌面录音器与 Docker 后端。
 
 ---
@@ -16,7 +16,7 @@
 | 后端 Docker | GPU 镜像使用官方 AED + 本地模型/代码缓存；CPU 镜像保留 sherpa |
 | 数据与评测 | 5 套验证集；严格英文 P/R/F1 + 混合 CER |
 | 本地留存 | 录音器目录下 `sessions/<id>/`：`audio.flac` + `segments.csv` + `session.json` |
-| 质量门禁 | `ruff` PASS；`pytest` 68 passed |
+| 质量门禁 | `ruff` PASS；`pytest` 76 passed |
 
 当前是 POC/内部验证阶段，不是生产成品；真实个人听写和会议数据尚未采集。
 
@@ -32,6 +32,7 @@
 - 会议全文转写：多人、远场、只出全文，不区分说话人。
 - 桌面录音器：听写模式 + 会议字幕模式（两行、置顶、鼠标穿透、任务栏恢复）。
 - 桌面录音器、WAV CLI、WebSocket 后端、GPU Docker。
+- 后端最多 3 个 WebSocket 连接；推理仍单模型串行，第 4 个连接返回 `SERVER_BUSY`。
 - 每场录音一个 session 目录，保存 FLAC、分句 CSV 与元数据；CSV 可人工校对，JSONL 由脚本生成。
 - 录音器写本地日志到 `<录音器目录>/logs/`，记录启动、连接、麦克风、停止、异常和原生崩溃。
 - 显示层做 Phase 1 文本后处理：短停顿合并、句末标点拆分；训练 CSV 保留原始 ASR 段。
@@ -180,8 +181,9 @@ PYTHONPATH=src python3 -m firered_recorder \
 
 ```yaml
 server:
-  connection_log_interval_s: 30   # 每 30s 打印在线连接数
-  websocket_idle_timeout_s: 120   # 空闲连接自动关闭
+  max_ws_connections: 3             # 0=不限制；第 4 个连接返回 SERVER_BUSY
+  connection_log_interval_s: 30    # 每 30s 打印在线连接数
+  websocket_idle_timeout_s: 120    # 空闲连接自动关闭
 
 vad:
   backend: silero
@@ -280,5 +282,5 @@ FireRedASR2S/
 - 真实个人听写和会议数据尚未采集。
 - 热词按业务词表后接入；LLM/微调当前不做。
 - GPU Docker 镜像包含 4.7GB 官方权重，体积较大；可换更瘦的 CUDA 基础镜像。
-- GPU Docker 4 路 8.78s 混说实测约 3.5s，CPU 峰值约 1.5 核、内存约 4.36GB；4 路建议 `--cpus=4 --memory=8g --shm-size=2g`。
+- GPU Docker 3 连接 8.78s 混说实测约 3.5s，CPU 峰值约 1.5 核、内存约 4.36GB；建议 `--cpus=4 --memory=16g --shm-size=2g`。
 - 跨公网需 WSS、反向代理与鉴权；当前面向可信局域网。

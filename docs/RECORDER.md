@@ -1,6 +1,6 @@
 # 灵枢-录音器（桌面录音转写器）
 
-> 版本：v2.10
+> 版本：v2.11
 > 目标：在本项目内做一个**独立桌面录音器**：麦克风录音 → WebSocket 推流 → 后端逐句返回文字 → 窗口内流式展示。
 
 ---
@@ -97,6 +97,7 @@ PYTHONPATH=src python3 scripts/export_train_jsonl.py sessions/<id>
 | R3 | 20ms PCM 帧经 WebSocket 发送 |
 | R4 | 逐条追加 `final` 文本，带句级时间戳 |
 | R5 | 显示连接/录音/错误状态；后端断开时提示 |
+| R5.1 | 后端连接数已满（最多 3 个）时提示，不自动重试 |
 | R6 | 清空、复制转写结果 |
 | R7 | 无窗口 `--file` 模式，便于自动化测试与无麦克风环境验证 |
 | R8 | 窗口/标题图标使用 `assets/icon.svg`、`assets/icon-small.svg` |
@@ -312,7 +313,7 @@ tests/gui/test_recorder_window.py
 | 检查 | 结果 |
 | --- | --- |
 | `ruff check .` | PASS |
-| `pytest` | **59 passed**（含录音器协议、音频转换、GUI 冒烟、自动滚动、CSV 持久化、真实后端文件推流） |
+| `pytest` | **76 passed**（全仓库；含录音器协议、音频转换、GUI 冒烟、自动滚动、CSV 持久化、真实后端文件推流、3 连接上限） |
 | GUI 冒烟 | offscreen 渲染 980×680 窗口，截图保存在本机临时目录（未入库） |
 | 文件模式 E2E | 真实后端返回 2 条 `final`：`昨天是MONDAY。` / `TODAY IS礼拜二。THE DAY AFTER TOMORROW是星期三。` |
 | GitHub Actions | `build-recorder` run `45915057637` 成功；artifact 约 103MB |

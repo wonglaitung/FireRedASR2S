@@ -89,6 +89,7 @@ def create_app(config_path: str = "configs/app.yaml") -> FastAPI:
     engine = build_asr(cfg.asr)
     post = Postprocessor(cfg.postprocess)
     active = {"connections": 0}
+    max_connections = int(cfg.server.max_ws_connections)
     idle_timeout = float(cfg.server.websocket_idle_timeout_s)
 
     async def _log_connections() -> None:
@@ -117,17 +118,37 @@ def create_app(config_path: str = "configs/app.yaml") -> FastAPI:
             "status": "ok",
             "asr_backend": cfg.asr.backend,
             "active_connections": active["connections"],
+            "max_connections": max_connections,
         }
 
     @app.websocket("/ws")
     async def websocket_endpoint(websocket: WebSocket) -> None:
-        await websocket.accept()
+        if max_connections > 0 and active["connections"] >= max_connections:
+            await websocket.accept()
+            logger.warning(
+                "connection rejected reason=max_connections active=%s max=%s",
+                active["connections"],
+                max_connections,
+            )
+            await websocket.send_json(
+                {
+                    "type": "error",
+                    "code": "SERVER_BUSY",
+                    "message": f"服务端连接数已满（最多 {max_connections} 个）",
+                    "active": active["connections"],
+                    "max": max_connections,
+                }
+            )
+            await websocket.close(code=1013)
+            return
+
         active["connections"] += 1
         session: Session | None = None
         session_id = uuid.uuid4().hex
         segment_id = 0
 
         try:
+            await websocket.accept()
             while True:
                 try:
                     if idle_timeout > 0:

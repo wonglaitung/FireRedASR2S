@@ -49,6 +49,11 @@ def test_connection_log_interval_default() -> None:
     assert cfg.server.connection_log_interval_s == 30.0
 
 
+def test_max_ws_connections_default() -> None:
+    cfg = AppConfig.load("configs/app.yaml")
+    assert cfg.server.max_ws_connections == 3
+
+
 def test_websocket_idle_timeout_default() -> None:
     cfg = AppConfig()
     assert cfg.server.websocket_idle_timeout_s == 120.0

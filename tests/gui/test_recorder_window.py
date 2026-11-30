@@ -129,3 +129,26 @@ def test_backend_error_does_not_close_window(app) -> None:
         assert window.isVisible()
     finally:
         window.close()
+
+
+def test_server_busy_keeps_connection_limit_message(app) -> None:
+    window = RecorderWindow(RecorderConfig())
+    try:
+        window.show()
+        app.processEvents()
+        window._on_event(
+            {
+                "type": "error",
+                "code": "SERVER_BUSY",
+                "message": "服务端连接数已满（最多 3 个）",
+                "active": 3,
+                "max": 3,
+            }
+        )
+        app.processEvents()
+        assert "连接数已满" in window.status.text()
+        assert window.record_btn.isEnabled()
+        assert window._csv.path is None
+        assert window.isVisible()
+    finally:
+        window.close()

@@ -68,3 +68,41 @@ def test_stream_client_protocol() -> None:
     assert ("start", expected_start) in received
     assert ("audio", 640) in received
     assert any(item[0] == "stop" for item in received)
+
+
+def test_stream_client_surfaces_server_busy() -> None:
+    async def handler(ws) -> None:
+        await ws.recv()
+        await ws.send(
+            json.dumps(
+                {
+                    "type": "error",
+                    "code": "SERVER_BUSY",
+                    "message": "服务端连接数已满（最多 3 个）",
+                    "active": 3,
+                    "max": 3,
+                }
+            )
+        )
+        await ws.close(code=1013)
+
+    async def run() -> list[dict]:
+        server = await websockets.serve(handler, "127.0.0.1", 0)
+        port = server.sockets[0].getsockname()[1]
+        events: list[dict] = []
+        try:
+            client = AsrStreamClient(
+                RecorderConfig(url=f"ws://127.0.0.1:{port}/ws"),
+                events.append,
+            )
+            await asyncio.wait_for(client.run(), timeout=5)
+            return events
+        finally:
+            server.close()
+            await server.wait_closed()
+
+    events = asyncio.run(run())
+
+    assert events
+    assert events[0]["type"] == "error"
+    assert events[0]["code"] == "SERVER_BUSY"

@@ -76,6 +76,7 @@ class AsrConfig:
 class ServerConfig:
     host: str = "0.0.0.0"
     port: int = 8000
+    max_ws_connections: int = 3
     connection_log_interval_s: float = 30.0
     websocket_idle_timeout_s: float = 120.0
 

@@ -8,6 +8,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 
 import websockets
+from websockets.exceptions import ConnectionClosed
 
 from .audio import SAMPLE_RATE
 
@@ -50,33 +51,51 @@ class AsrStreamClient:
 
     async def run(self) -> None:
         logger.info("websocket connecting %s", self.cfg.url)
-        async with websockets.connect(
-            self.cfg.url,
-            max_size=None,
-            open_timeout=10,
-            # The backend can be busy on GPU; avoid client-side keepalive
-            # closing a long recording due a transient stall.
-            ping_interval=None,
-            close_timeout=10,
-        ) as ws:
-            logger.info("websocket connected")
-            await ws.send(json.dumps(start_message(self.cfg)))
-            sender = asyncio.create_task(self._send_loop(ws))
-            try:
-                async for raw in ws:
-                    try:
-                        event = json.loads(raw)
-                    except json.JSONDecodeError:
-                        continue
-                    logger.info("event type=%s", event.get("type"))
-                    self.on_event(event)
-                    if event.get("type") == "stopped":
-                        break
-            finally:
-                logger.info("websocket closing")
-                self._outbox.put(None)
-                sender.cancel()
-                await asyncio.gather(sender, return_exceptions=True)
+        saw_busy = False
+        try:
+            async with websockets.connect(
+                self.cfg.url,
+                max_size=None,
+                open_timeout=10,
+                # The backend can be busy on GPU; avoid client-side keepalive
+                # closing a long recording due a transient stall.
+                ping_interval=None,
+                close_timeout=10,
+            ) as ws:
+                logger.info("websocket connected")
+                await ws.send(json.dumps(start_message(self.cfg)))
+                sender = asyncio.create_task(self._send_loop(ws))
+                try:
+                    async for raw in ws:
+                        try:
+                            event = json.loads(raw)
+                        except json.JSONDecodeError:
+                            continue
+                        logger.info("event type=%s", event.get("type"))
+                        if event.get("code") == "SERVER_BUSY":
+                            saw_busy = True
+                        self.on_event(event)
+                        if event.get("type") == "stopped":
+                            break
+                finally:
+                    logger.info("websocket closing")
+                    self._outbox.put(None)
+                    sender.cancel()
+                    await asyncio.gather(sender, return_exceptions=True)
+        except ConnectionClosed as exc:
+            close_code = exc.rcvd.code if exc.rcvd is not None else None
+            if close_code == 1013:
+                logger.warning("server rejected connection: busy")
+                if not saw_busy:
+                    self.on_event(
+                        {
+                            "type": "error",
+                            "code": "SERVER_BUSY",
+                            "message": "服务端连接数已满（最多 3 个），请稍后重试",
+                        }
+                    )
+                return
+            raise
 
     async def _send_loop(self, ws) -> None:
         while True:

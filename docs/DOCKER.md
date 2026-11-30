@@ -1,6 +1,6 @@
 # FireRedASR2S 后端 Docker 镜像
 
-> 版本：v1.13
+> 版本：v1.14
 > 目标：把后端依赖、配置和模型打包成镜像，服务器只需 `docker run` 即可提供 WebSocket API。
 > 录音器仍在 Windows/本机独立运行，通过 `ws://<宿主机IP>:8000/ws` 连接。
 
@@ -219,25 +219,26 @@ PYTHONPATH=src python3 scripts/soak_ws.py \
 | CPU | CPU 镜像为 sherpa int8；GPU 镜像需 `--gpus all` |
 | GPU | `firered-asr:gpu` 使用 PyTorch CUDA；可用 `FIRERED_GPU_MEMORY_FRACTION` 限制显存上限；默认每次推理后释放 CUDA cache |
 | 镜像体积 | CPU `SKIP_MODELS=1` 约 289MB；GPU 镜像含 4.7GB 官方权重；本机本地 CUDA 基础镜像构建约 30.4GB，换瘦基础镜像可减小 |
-| 并发 | 单进程 + 单模型；4 路短句实测可用；更高并发需多副本/队列/GPU |
+| 并发 | 最多 3 个 WS 连接；单进程 + 单模型，推理串行；第 4 个连接返回 `SERVER_BUSY` |
 | 安全 | 无鉴权、无 TLS；仅建议可信局域网 |
 | 更新模型 | 重新 `docker build`（加 `--no-cache` 可强制重下） |
 
-### 7.1 4 路并发实测与资源建议
+### 7.1 3 连接与并发实测
 
 测试条件：
 
 - 镜像 `firered-asr:gpu`，官方 AED、BF16、beam10、1-best
 - 8.78s 粤英混说音频
-- 4 个录音器客户端同时推送
+- 最多 3 个录音器客户端同时推送
 - 容器未设置 CPU/内存上限
+- 当前上限为 3 个 WS 连接；第 4 个返回 `SERVER_BUSY`
 
 | 指标 | 实测 |
 | --- | ---: |
-| 4 路总耗时 | 约 **3.5s** |
+| 3 路总耗时 | 约 **3.5s** |
 | CPU 峰值 | 约 **1.46 核**（Docker `CPU%` 146%） |
 | 容器内存 | 约 **4.36GB** |
-| GPU 显存 | 约 **3.2GB** |
+| GPU 显存 | 约 **3.4GB**（空闲） |
 
 推荐启动参数：
 
@@ -254,13 +255,13 @@ docker run -d --gpus all \
   firered-asr:gpu
 ```
 
-- 4 路短句：**4 核 / 16GB**；8GB 在模型加载阶段可能 OOM。
+- 3 连接：**4 核 / 16GB**；8GB 在模型加载阶段可能 OOM。
 - 显存上限可用 `-e FIRERED_GPU_MEMORY_FRACTION=0.75` 覆盖；0.75 在 24GB 卡上约 18GB。
-- 每次推理后 `torch.cuda.empty_cache()`：实测 allocated≈2.2GB、reserved≈2.4GB，空闲整卡约 3.4GB；4 路 8.78s 无 OOM。
+- 每次推理后 `torch.cuda.empty_cache()`：实测 allocated≈2.2GB、reserved≈2.4GB，空闲整卡约 3.4GB；3 连接 8.78s 无 OOM。
 - 硬切上限已改为 10s；此前 18.9s 长段在 beam10 + 18GB 上限下会 OOM。
 - 会议长流或更稳：CPU 提到 **6 核**。
 - Docker 默认不限制 CPU/内存，会按需占用宿主机资源；生产建议显式限制。
-- 当前仍是单模型串行推理，4 路以上不会线性扩展。
+- 当前仍是单模型串行推理，超过 3 个连接会被拒绝。
 
 ---
 

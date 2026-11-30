@@ -33,14 +33,14 @@ Last updated: 2026-11-27
 - 简单 OOV 词表纠错收益有限：F1 90.3% → 90.8%。
 
 ## 已完成
-- `README.md` v3.19：按当前状态重写：官方 AED、GPU Docker、4 路并发、听写/字幕双模式、FLAC/CSV、文本后处理、录音器日志、空闲连接、显存上限、cache 释放、后端时间戳、10s 硬切与压力脚本。
+- `README.md` v3.20：按当前状态重写：官方 AED、GPU Docker、最多 3 个 WS 连接、听写/字幕双模式、FLAC/CSV、文本后处理、录音器日志、空闲连接、显存上限、cache 释放、后端时间戳、10s 硬切与压力脚本。
 - `docs/README.md` v1.0：文档索引与推荐阅读顺序。
-- `docs/ARCHITECTURE.md` v1.4：三语（粤/普/英 + 混说）、精度优先方案。
-- `docs/POC.md` v2.6：AED-only POC、官方 AED 对照、端到端、MCE/WSYue/听写代理验证与 n-best LM。
+- `docs/ARCHITECTURE.md` v1.5：三语（粤/普/英 + 混说）、精度优先方案。
+- `docs/POC.md` v3.10：AED-only POC、官方 AED 对照、端到端、MCE/WSYue/听写代理验证与 n-best LM。
 - `docs/EVOLUTION.md` v1.0：从第一版 POC 到当前阶段的完整技术演化。
 - `docs/DATA.md` v1.0：个人听写/会议全文的采集、标注、划分与校验规范。
-- `docs/RECORDER.md` v2.7：灵枢-录音器 UI、听写/字幕双模式、停止保留窗口、每场 FLAC/CSV、人工校对与 JSONL 导出。
-- `docs/DOCKER.md` v1.3：AED-only 镜像、端口、模型挂载。
+- `docs/RECORDER.md` v2.11：灵枢-录音器 UI、听写/字幕双模式、停止保留窗口、每场 FLAC/CSV、人工校对与 JSONL 导出、3 连接上限提示。
+- `docs/DOCKER.md` v1.14：AED-only 镜像、端口、模型挂载、3 连接上限与压力测试。
 - **删除 CTC**：`configs/app_ctc.yaml`、`scripts/compare_backends.py`、sherpa CTC 分支、CTC 下载逻辑均移除。
 - 验证集：
   - `eval/yue/`：words.hk，CC BY 4.0，20 条纯粤语。
@@ -52,7 +52,7 @@ Last updated: 2026-11-27
 - 录音器：`src/firered_recorder/`（PyQt6 + QtMultimedia + WebSocket）。
 - 打包：`scripts/build_recorder.py`、`.github/workflows/build-recorder.yml`；Windows exe 已产出。
 - Docker：`Dockerfile`（AED-only）、`Dockerfile.local`（只复制 AED/Silero/标点）、`scripts/build_docker_local.sh`。
-- 质量门禁：`ruff check .` PASS；`pytest` 72 passed。
+- 质量门禁：`ruff check .` PASS；`pytest` 76 passed。
 - 报告：`/tmp/opencode/reports/`。
 
 ## 待办
@@ -66,7 +66,8 @@ Last updated: 2026-11-27
 - [x] 个人听写/会议全文数据采集、标注、划分与校验规范（`docs/DATA.md`）。
 - [x] 接 SwitchLingua 个人听写公开代理 100 条（非真实听写）。
 - [x] GPU Docker 配置：官方 AED + 本地模型/代码缓存。已构建 `firered-asr:gpu`，健康检查与录音器 E2E 通过；本机因 Docker Hub 基础镜像拉取超时，使用本地 `vllm-app` CUDA 基础镜像，镜像约 30.4GB。
-- [x] 4 路并发实测：8.78s 音频约 3.5s，CPU 峰值约 1.46 核、内存约 4.36GB。
+- [x] 3 连接上限：后端 3 个连接成功，第 4 个 `SERVER_BUSY`/1013；前端保留提示不自动重试。
+- [x] 3 路并发实测：8.78s 音频约 3.5s，CPU 峰值约 1.46 核、内存约 4.36GB。
 - [x] 后端每 30s 打印 `[connections] active=N`；`/health` 返回 `active_connections`。
 - [ ] 采集个人听写 pilot 100–200 条，并用单句 harness 跑基线。
 - [ ] 采集会议 pilot 3 场，并用全文/切分 harness 跑基线。
@@ -86,4 +87,4 @@ Last updated: 2026-11-27
 - 录音器包只含客户端，不含后端与模型。
 - 当前容器无真实麦克风；录音器麦克风链路仅做设备枚举/格式转换/offscreen GUI 验证。
 - 未做代码签名；Windows SmartScreen 可能拦截。
-- 本仓库当前 pytest 为 72 passed（含严格评测、LM、官方 AED/Docker、数据校验、录音器 FLAC/CSV/字幕/日志、文本后处理、空闲连接、显存上限、cache 释放、长时 WS 压力脚本与前端异常回归）。
+- 本仓库当前 pytest 为 76 passed（含严格评测、LM、官方 AED/Docker、数据校验、录音器 FLAC/CSV/字幕/日志、文本后处理、空闲连接、3 连接上限、显存上限、cache 释放、长时 WS 压力脚本与前端异常回归）。

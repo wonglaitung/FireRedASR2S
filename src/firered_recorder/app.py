@@ -253,6 +253,7 @@ class RecorderWindow(QMainWindow):
         self._retired_clients: list[ClientThread] = []
         self._csv = SessionArchive()
         self._audio_frames = 0
+        self._status_override: str | None = None
         self.subtitle = SubtitleOverlay()
 
         self.setWindowTitle("灵枢-录音器")
@@ -557,6 +558,7 @@ class RecorderWindow(QMainWindow):
 
         self._segments = []
         self._audio_frames = 0
+        self._status_override = None
         self.transcript.clear()
         self.subtitle.set_lines([])
         self._active_cfg = cfg
@@ -687,7 +689,9 @@ class RecorderWindow(QMainWindow):
         self.mode.setEnabled(True)
         self.lang.setEnabled(True)
         self.device.setEnabled(True)
-        if self._csv.path is not None:
+        if self._status_override is not None:
+            self.status.setText(self._status_override)
+        elif self._csv.path is not None:
             self.status.setText(f"已停止；Session 已保存：{self._csv.path.name}")
         else:
             self.status.setText("已停止")
@@ -701,12 +705,17 @@ class RecorderWindow(QMainWindow):
         elif kind == "partial":
             self.draft.setText(f"正在识别：{event.get('text', '')}")
         elif kind == "error":
-            logger.error(
-                "backend error code=%s message=%s",
-                event.get("code", ""),
-                event.get("message", ""),
-            )
-            self.status.setText(f"错误：{event.get('message', '')}")
+            code = event.get("code", "")
+            message = event.get("message", "")
+            logger.error("backend error code=%s message=%s", code, message)
+            if code == "SERVER_BUSY":
+                max_connections = event.get("max", 3)
+                self._status_override = (
+                    f"服务端连接数已满（最多 {max_connections} 个），请稍后重试"
+                )
+            else:
+                self._status_override = f"错误：{message}"
+            self.status.setText(self._status_override)
             self.stop_recording()
         elif kind == "stopped":
             self.status.setText("已停止")
@@ -782,7 +791,8 @@ class RecorderWindow(QMainWindow):
 
     def _on_failed(self, message: str) -> None:
         logger.error("recorder failure: %s", message)
-        self.status.setText(f"错误：{message}")
+        self._status_override = f"错误：{message}"
+        self.status.setText(self._status_override)
         if self._client is not None or self._mic is not None:
             self.stop_recording()
 
