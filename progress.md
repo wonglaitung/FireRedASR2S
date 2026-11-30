@@ -84,7 +84,7 @@ Last updated: 2026-11-27
 - `eval/en` 是 native English，不是香港口音英文。
 - AED CPU 推理较慢；官方 beam/LM 需要 GPU 更合适。
 - Docker 本地镜像重建超时；当前本地旧镜像可能仍含 CTC 文件（代码已不会使用）。
-- 录音器包只含客户端，不含后端与模型。
+- 录音器包只含客户端，不含后端与模型；3 连接上限版本 v0.12.0。
 - 当前容器无真实麦克风；录音器麦克风链路仅做设备枚举/格式转换/offscreen GUI 验证。
 - 未做代码签名；Windows SmartScreen 可能拦截。
 - 本仓库当前 pytest 为 76 passed（含严格评测、LM、官方 AED/Docker、数据校验、录音器 FLAC/CSV/字幕/日志、文本后处理、空闲连接、3 连接上限、显存上限、cache 释放、长时 WS 压力脚本与前端异常回归）。
