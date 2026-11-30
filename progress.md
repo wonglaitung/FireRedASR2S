@@ -33,6 +33,7 @@ Last updated: 2026-11-30
 - 简单 OOV 词表纠错收益有限：F1 90.3% → 90.8%。
 
 ## 已完成
+- 编码规约已从 `/data/smart-hub/docs/convention/` 复制到 `docs/convention/`；`AGENTS.md` 与 `docs/README.md` 已建立引用。
 - `README.md` v3.20：按当前状态重写：官方 AED、GPU Docker、最多 3 个 WS 连接、听写/字幕双模式、FLAC/CSV、文本后处理、录音器日志、空闲连接、显存上限、cache 释放、后端时间戳、10s 硬切与压力脚本。
 - `docs/README.md` v1.1：文档索引与推荐阅读顺序。
 - `docs/ARCHITECTURE.md` v1.6：三语（粤/普/英 + 混说）、精度优先方案、3 连接与串行推理边界。

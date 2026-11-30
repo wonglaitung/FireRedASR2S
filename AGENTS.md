@@ -17,8 +17,21 @@
 - **Accuracy first (phased)**: initial ships AED for throughput; never use INT8, shorten segments, or tighten endpointing just to cut latency; LLM remains the accuracy upgrade path.
 - One unified multilingual model; **no hard language routing**. FireRedLID is optional metadata/hint only.
 - **Sentence-level**: streaming VAD + non-streaming full-sentence inference. No word-by-word streaming ASR.
-- Segmentation: pre-roll 500ms, post-roll 500ms; POC silence 550ms; hard max 20s.
-- Server stack: Python; WebSocket; 16kHz/16bit/mono PCM.
+- Segmentation: pre-roll 500ms, post-roll 500ms; POC silence 550ms; hard max 10s.
+- Server stack: Python; WebSocket; 16kHz/16bit/mono PCM; max 3 concurrent WebSocket connections, inference serialized.
+
+## Coding conventions
+- All coding/design rules live in `docs/convention/`; read the relevant file before changing code or design. The originals are the source of truth.
+- Files:
+  - `00-编码规约.md`
+  - `01-提交信息规约.md`
+  - `02-安全规约-代码.md`
+  - `02-安全规约-设计.md`
+  - `03-日志与可观测性.md`
+  - `04-并发·资源·幂等.md`
+  - `AI应用开发通用防翻车原则与检查清单.md`
+- Highest priority: verify every change (syntax/function/regression); AI-authored commit titles end with `[AI]` (`type(scope): summary [AI]`); design updates include a “技术规范符合性自检”; LLM features follow the A–H checklist; do not add unrequested backward compatibility.
+- Do not copy architecture or conventions from another project without checking applicability; this project is Python + PyQt6 + WebSocket + Docker.
 
 ## Progress updates (required)
 - Update `progress.md` **immediately** when a task completes, a decision is made, a risk is found, the plan changes, or a session ends. Do not wait for milestones.
@@ -67,4 +80,4 @@
 
 ## Conventions
 - Design docs are in **Chinese**; keep terminology consistent with `docs/ARCHITECTURE.md`.
-- Commit history uses conventional prefixes (`docs: ...`). Only commit/push when explicitly asked.
+- Commit history uses Conventional Commits; AI-authored commits end with `[AI]` (`docs: ... [AI]`). Only commit/push when explicitly asked.
