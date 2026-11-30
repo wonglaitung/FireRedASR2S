@@ -107,3 +107,25 @@ def test_stop_keeps_window_open(app) -> None:
         assert window.record_btn.isEnabled()
     finally:
         window.close()
+
+
+def test_audio_after_client_missing_is_noop(app) -> None:
+    window = RecorderWindow(RecorderConfig())
+    try:
+        window._client = None
+        window._send_audio(b"\x00\x00" * 320)
+        assert window._client is None
+    finally:
+        window.close()
+
+
+def test_backend_error_does_not_close_window(app) -> None:
+    window = RecorderWindow(RecorderConfig())
+    try:
+        window.show()
+        app.processEvents()
+        window._on_event({"type": "error", "code": "ASR_FAILED", "message": "test"})
+        app.processEvents()
+        assert window.isVisible()
+    finally:
+        window.close()

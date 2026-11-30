@@ -1,6 +1,6 @@
 # FireRedASR2S
 
-> 版本：v3.18
+> 版本：v3.19
 > 精度优先的粤语 / 普通话 / 英文句级语音转写系统，附桌面录音器与 Docker 后端。
 
 ---
@@ -247,7 +247,7 @@ FireRedASR2S/
 ├── configs/                    # CPU / 官方 AED / LM / Docker 配置
 ├── docs/                       # 架构、POC、录音器、Docker、数据、文档索引
 ├── eval/                       # 粤语 / 英文 / MCE / WSYue / SwitchLingua
-├── scripts/                    # 模型准备、评测、数据校验、录音器/Docker 构建
+├── scripts/                    # 模型准备、评测、压力测试、数据校验、录音器/Docker 构建
 ├── src/firered_poc/            # 后端：VAD、切分、ASR、后处理、WS
 ├── src/firered_recorder/       # 桌面录音器（听写/字幕、FLAC/CSV）
 ├── tests/                      # unit / integration / gui

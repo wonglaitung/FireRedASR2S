@@ -1,6 +1,6 @@
 # FireRedASR2S 后端 Docker 镜像
 
-> 版本：v1.12
+> 版本：v1.13
 > 目标：把后端依赖、配置和模型打包成镜像，服务器只需 `docker run` 即可提供 WebSocket API。
 > 录音器仍在 Windows/本机独立运行，通过 `ws://<宿主机IP>:8000/ws` 连接。
 
@@ -195,6 +195,22 @@ docker run -d --name firered-asr \
 ```
 
 ---
+
+### 6.1 长时压力测试
+
+使用真实 WebSocket 循环推流：
+
+```bash
+PYTHONPATH=src python3 scripts/soak_ws.py \
+  --url ws://127.0.0.1:8000/ws \
+  --wav eval/yue_en/audio/yue_en_004.wav \
+  --duration 300
+```
+
+- 默认按实时 20ms 帧发送
+- 输出 final 数、error 数、耗时
+- 出现 error 时退出码为 1
+- 可加 `--no-realtime` 做快速压力测试
 
 ## 7. 资源与限制
 
