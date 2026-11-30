@@ -25,7 +25,7 @@ class VadConfig:
     post_roll_ms: int = 500
     max_end_silence_ms: int = 550
     min_speech_ms: int = 250
-    hard_max_segment_ms: int = 15000
+    hard_max_segment_ms: int = 10000
     merge_gap_ms: int = 1200
     silero_model: str = ""
     silero_threshold: float = 0.5

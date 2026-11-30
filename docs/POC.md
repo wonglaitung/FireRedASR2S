@@ -182,7 +182,7 @@ vad:
   post_roll_ms: 500
   max_end_silence_ms: 550
   min_speech_ms: 250
-  hard_max_segment_ms: 15000
+  hard_max_segment_ms: 10000
   merge_gap_ms: 1200        # 相邻句段间隔 ≤ 此值时合并（仅文件模式）
 
 postprocess:
