@@ -203,7 +203,15 @@ def main(argv: list[str] | None = None) -> int:
     host = args.host or cfg.server.host
     port = args.port or cfg.server.port
     print(format_startup_banner(cfg, host, port), flush=True)
-    uvicorn.run(create_app(args.config), host=host, port=port)
+    uvicorn.run(
+        create_app(args.config),
+        host=host,
+        port=port,
+        # App-level idle timeout closes stale sessions; disabling protocol pings
+        # avoids server-side 1011 keepalive closes during GPU stalls.
+        ws_ping_interval=None,
+        ws_ping_timeout=None,
+    )
     return 0
 
 

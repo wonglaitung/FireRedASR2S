@@ -673,8 +673,9 @@ class RecorderWindow(QMainWindow):
         if client is not None:
             # Keep the QThread alive briefly so queued signals/events can finish
             # before the C++ object is destroyed.
+            # Keep the QThread alive; deleting it after a delay can invalidate
+            # queued Qt signals and raise "native Qt signal is not callable".
             self._retired_clients.append(client)
-            QTimer.singleShot(30000, lambda c=client: self._delete_retired_client(c))
 
         self._csv.close()
         self._active_cfg = None
@@ -773,11 +774,6 @@ class RecorderWindow(QMainWindow):
             self.subtitle_btn.blockSignals(False)
             self.subtitle_btn.setText("会议字幕")
         super().changeEvent(event)
-
-    def _delete_retired_client(self, client: ClientThread) -> None:
-        if client in self._retired_clients and not client.isRunning():
-            self._retired_clients.remove(client)
-            client.deleteLater()
 
     def _on_failed(self, message: str) -> None:
         logger.error("recorder failure: %s", message)
