@@ -282,5 +282,5 @@ FireRedASR2S/
 - 真实个人听写和会议数据尚未采集。
 - 热词按业务词表后接入；LLM/微调当前不做。
 - GPU Docker 镜像包含 4.7GB 官方权重，体积较大；可换更瘦的 CUDA 基础镜像。
-- GPU Docker 3 连接 8.78s 混说实测约 3.5s，CPU 峰值约 1.5 核、内存约 4.36GB；建议 `--cpus=4 --memory=16g --shm-size=2g`。
+- GPU Docker 3 连接 8.78s 混说实测约 5.4s；建议 `--cpus=4 --memory=16g --shm-size=2g`。
 - 跨公网需 WSS、反向代理与鉴权；当前面向可信局域网。

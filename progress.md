@@ -1,16 +1,16 @@
 # Progress
 
-Last updated: 2026-11-27
+Last updated: 2026-11-30
 
 ## 当前状态
 - 正式方案 v1.3：默认 FireRedASR2-AED；LLM 仅作为后续精度升级路径，当前不接入。
 - **单引擎 AED**：已删除 CTC（配置、下载、Adapter 分支、对比脚本、文档），避免误用；不引入 FunASR。
 - **POC MVP 已跑通**：WAV + WebSocket 两条链路，真实 FireRedASR2-AED。
-- **桌面录音器已实现并打包**：PyQt6 + QtWebSocket 客户端；Windows exe 已由 GitHub Actions 产出。
+- **桌面录音器已实现并打包**：PyQt6 + WebSocket 客户端；Windows v0.12.0 已由 GitHub Actions 产出。
 - **验证集已准备**：`eval/yue/` 20 条粤语、`eval/en/` 20 条英文、`eval/yue_en/` 100 条 MCE、`eval/yue_en_spont/` 153 条 WSYue 自發、`eval/yue_en_dictation/` 100 条 SwitchLingua 听写代理。
-- **Dockerfile 已改为 AED-only**；本地镜像重建尚未完成（上次构建超时）。
-- **官方 AED PyTorch Adapter 已接入**：BF16 + beam5，三套验证集全部优于 sherpa int8。
-- **官方 AED 端到端已跑通**：server + Silero VAD；beam10 + LM 下 8.78s 混说音频 2.42s 返回，服务进程 GPU 约 2.8GB。
+- **GPU Docker 已构建**：`firered-asr:gpu`，官方 AED + 本地缓存；最多 3 个 WS 连接；镜像 tar 已导出。
+- **官方 AED PyTorch Adapter 已接入**：BF16 + beam10，验证集整体优于 sherpa int8。
+- **官方 AED 端到端已跑通**：server + Silero VAD；8.78s 混说音频约 1.5–2.4s 返回；空闲显存约 3.4GB。
 
 ## 已验证基线
 ### sherpa int8 + greedy（CPU）
@@ -19,7 +19,7 @@ Last updated: 2026-11-27
 - 粤英混说（100 条）：英文词 F1 **84.3%**、混合 CER **7.2%**（sherpa）
 - 汇总：`eval/baseline_aed.json`
 
-### 官方 AED PyTorch（RTX 4090，BF16，beam5）
+### 官方 AED PyTorch（RTX 4090，BF16，beam10）
 - 粤语 CER：**4.7%**
 - 英文 WER：**0.9%**
 - 粤英混说（100 条）：英文词 F1 **87.4%**（P 88.7% / R 86.1%）、混合 CER **6.5%**
@@ -34,13 +34,13 @@ Last updated: 2026-11-27
 
 ## 已完成
 - `README.md` v3.20：按当前状态重写：官方 AED、GPU Docker、最多 3 个 WS 连接、听写/字幕双模式、FLAC/CSV、文本后处理、录音器日志、空闲连接、显存上限、cache 释放、后端时间戳、10s 硬切与压力脚本。
-- `docs/README.md` v1.0：文档索引与推荐阅读顺序。
-- `docs/ARCHITECTURE.md` v1.5：三语（粤/普/英 + 混说）、精度优先方案。
+- `docs/README.md` v1.1：文档索引与推荐阅读顺序。
+- `docs/ARCHITECTURE.md` v1.6：三语（粤/普/英 + 混说）、精度优先方案、3 连接与串行推理边界。
 - `docs/POC.md` v3.10：AED-only POC、官方 AED 对照、端到端、MCE/WSYue/听写代理验证与 n-best LM。
-- `docs/EVOLUTION.md` v1.0：从第一版 POC 到当前阶段的完整技术演化。
+- `docs/EVOLUTION.md` v1.1：从第一版 POC 到当前阶段的完整技术演化与生产化经验。
 - `docs/DATA.md` v1.0：个人听写/会议全文的采集、标注、划分与校验规范。
-- `docs/RECORDER.md` v2.11：灵枢-录音器 UI、听写/字幕双模式、停止保留窗口、每场 FLAC/CSV、人工校对与 JSONL 导出、3 连接上限提示。
-- `docs/DOCKER.md` v1.14：AED-only 镜像、端口、模型挂载、3 连接上限与压力测试。
+- `docs/RECORDER.md` v2.12：灵枢-录音器 UI、听写/字幕双模式、停止保留窗口、每场 FLAC/CSV、人工校对与 JSONL 导出、3 连接上限提示与客户端经验。
+- `docs/DOCKER.md` v1.15：AED-only 镜像、端口、模型挂载、3 连接上限、压力测试与运行经验。
 - **删除 CTC**：`configs/app_ctc.yaml`、`scripts/compare_backends.py`、sherpa CTC 分支、CTC 下载逻辑均移除。
 - 验证集：
   - `eval/yue/`：words.hk，CC BY 4.0，20 条纯粤语。
@@ -78,14 +78,22 @@ Last updated: 2026-11-27
 - [ ] 补自發粤英对话验证集。
 - [ ] 工程化：server 重试/超时、并发压测、生产部署。
 
+## 经验教训
+- 单测通过 != 真实前端通过：CPU sherpa/短音频/无长连接的测试覆盖不到 GPU AED、长段和 Qt 生命周期。
+- 显存看峰值与缓存，不是权重：BF16 权重 2.2GB，8.78s 峰值约 11.3GB，18.9s 长段曾 OOM；先做 10s 硬切和 cache 释放，再谈量化。
+- 连接并发 != 推理并发：3 个 WS 连接共享一个全局锁，ASR 串行；第 4 个连接必须显式 `SERVER_BUSY`/1013。
+- 错误事件可能丢失：前端必须同时识别 `error` 事件和关闭码 1013，不能只依赖 transport 异常。
+- Qt 停止必须异步且保留错误状态：不要延迟删除仍可能发信号的 QThread，不要让 `_on_client_finished` 覆盖 busy/ASR 错误。
+- 先验证再打包：lint → pytest → 3+1 联调 → 3 路压测 → GitHub Actions/镜像导出。
+
 ## 风险 / 阻塞
-- 当前 AED 仍是 sherpa int8 + greedy，不是精度上限。
+- CPU 路径仍是 sherpa int8 + greedy；GPU 默认已是官方 AED。
 - MCE 仅限研究，商用需授权；全部来自 train split，不是官方测试集。
 - 验证集偏朗讀/半自發，不能完全代表真实港式粤英对话。
 - `eval/en` 是 native English，不是香港口音英文。
 - AED CPU 推理较慢；官方 beam/LM 需要 GPU 更合适。
-- Docker 本地镜像重建超时；当前本地旧镜像可能仍含 CTC 文件（代码已不会使用）。
-- 录音器包只含客户端，不含后端与模型；3 连接上限版本 v0.12.0。
+- 当前 3 连接上限是连接数，不是推理并行度；推理仍串行。
+- 录音器包只含客户端，不含后端与模型；当前版本 v0.12.0。
 - 当前容器无真实麦克风；录音器麦克风链路仅做设备枚举/格式转换/offscreen GUI 验证。
 - 未做代码签名；Windows SmartScreen 可能拦截。
 - 本仓库当前 pytest 为 76 passed（含严格评测、LM、官方 AED/Docker、数据校验、录音器 FLAC/CSV/字幕/日志、文本后处理、空闲连接、3 连接上限、显存上限、cache 释放、长时 WS 压力脚本与前端异常回归）。

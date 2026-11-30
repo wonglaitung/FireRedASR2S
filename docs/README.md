@@ -1,6 +1,6 @@
 # 文档索引
 
-> 版本：v1.0
+> 版本：v1.1
 > 本目录存放 FireRedASR2S POC 的设计、实现、数据、部署与演化文档。
 
 ---
@@ -11,7 +11,7 @@
 | --- | --- | --- |
 | [`ARCHITECTURE.md`](ARCHITECTURE.md) | 正式方案、三语选型、状态机、参数、质量目标 | 架构/决策 |
 | [`POC.md`](POC.md) | 当前 POC 范围、接口、配置、实测与运行方式 | 开发/验收 |
-| [`EVOLUTION.md`](EVOLUTION.md) | 从第一版 POC 到当前阶段的技术演化与经验 | 学习/复盘 |
+| [`EVOLUTION.md`](EVOLUTION.md) | 从第一版 POC 到当前阶段的技术演化、生产化踩坑与经验 | 学习/复盘 |
 | [`DATA.md`](DATA.md) | 个人听写/会议全文的数据采集、标注、划分与校验规范 | 数据/评测 |
 | [`RECORDER.md`](RECORDER.md) | 桌面录音器协议、跨机器部署、Windows 打包 | 前端/使用 |
 | [`DOCKER.md`](DOCKER.md) | CPU/GPU 后端镜像、运行、端口与模型缓存 | 部署/运维 |
