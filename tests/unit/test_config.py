@@ -52,3 +52,8 @@ def test_connection_log_interval_default() -> None:
 def test_websocket_idle_timeout_default() -> None:
     cfg = AppConfig()
     assert cfg.server.websocket_idle_timeout_s == 120.0
+
+
+def test_gpu_memory_fraction_default() -> None:
+    cfg = AppConfig()
+    assert cfg.asr.gpu_memory_fraction == 0.0

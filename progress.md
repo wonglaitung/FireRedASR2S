@@ -33,7 +33,7 @@ Last updated: 2026-11-27
 - 简单 OOV 词表纠错收益有限：F1 90.3% → 90.8%。
 
 ## 已完成
-- `README.md` v3.14：按当前状态重写：官方 AED、GPU Docker、4 路并发、听写/字幕双模式、FLAC/CSV、文本后处理、录音器日志、空闲连接清理。
+- `README.md` v3.15：按当前状态重写：官方 AED、GPU Docker、4 路并发、听写/字幕双模式、FLAC/CSV、文本后处理、录音器日志、空闲连接与显存上限。
 - `docs/README.md` v1.0：文档索引与推荐阅读顺序。
 - `docs/ARCHITECTURE.md` v1.4：三语（粤/普/英 + 混说）、精度优先方案。
 - `docs/POC.md` v2.6：AED-only POC、官方 AED 对照、端到端、MCE/WSYue/听写代理验证与 n-best LM。
@@ -52,7 +52,7 @@ Last updated: 2026-11-27
 - 录音器：`src/firered_recorder/`（PyQt6 + QtMultimedia + WebSocket）。
 - 打包：`scripts/build_recorder.py`、`.github/workflows/build-recorder.yml`；Windows exe 已产出。
 - Docker：`Dockerfile`（AED-only）、`Dockerfile.local`（只复制 AED/Silero/标点）、`scripts/build_docker_local.sh`。
-- 质量门禁：`ruff check .` PASS；`pytest` 68 passed。
+- 质量门禁：`ruff check .` PASS；`pytest` 69 passed。
 - 报告：`/tmp/opencode/reports/`。
 
 ## 待办
@@ -86,4 +86,4 @@ Last updated: 2026-11-27
 - 录音器包只含客户端，不含后端与模型。
 - 当前容器无真实麦克风；录音器麦克风链路仅做设备枚举/格式转换/offscreen GUI 验证。
 - 未做代码签名；Windows SmartScreen 可能拦截。
-- 本仓库当前 pytest 为 68 passed（含严格评测、LM、官方 AED/Docker、数据校验、录音器 FLAC/CSV/字幕/日志、文本后处理、空闲连接超时）。
+- 本仓库当前 pytest 为 69 passed（含严格评测、LM、官方 AED/Docker、数据校验、录音器 FLAC/CSV/字幕/日志、文本后处理、空闲连接超时、显存上限）。

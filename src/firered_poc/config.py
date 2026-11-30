@@ -56,6 +56,7 @@ class AsrConfig:
     repo_path: str = ""
     use_gpu: bool = False
     use_half: bool = False
+    gpu_memory_fraction: float = 0.0
     beam_size: int = 5
     nbest: int = 1
     decode_max_len: int = 0

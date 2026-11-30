@@ -1,6 +1,6 @@
 # FireRedASR2S
 
-> 版本：v3.14
+> 版本：v3.15
 > 精度优先的粤语 / 普通话 / 英文句级语音转写系统，附桌面录音器与 Docker 后端。
 
 ---
@@ -84,6 +84,7 @@ docker run -d --gpus all \
   --name firered-asr-gpu \
   -p 8000:8000 \
   --restart unless-stopped \
+  -e FIRERED_GPU_MEMORY_FRACTION=0.75 \
   firered-asr:gpu
 ```
 
@@ -191,6 +192,7 @@ asr:
   backend: firered_aed_torch
   use_gpu: true
   use_half: true
+  gpu_memory_fraction: 0.0  # 0=no cap; env can override
   beam_size: 10
   nbest: 1
 

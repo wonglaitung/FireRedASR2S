@@ -31,6 +31,8 @@ class FireRedTorchASR:
         if not model_dir.exists():
             raise FileNotFoundError(f"official AED model_dir not found: {model_dir}")
 
+        self._apply_gpu_memory_cap()
+
         repo_path = cfg.repo_path or os.environ.get("FIREREDASR2S_HOME", "")
         if repo_path:
             repo = Path(repo_path).expanduser()
@@ -75,6 +77,36 @@ class FireRedTorchASR:
                 self._lm = MixedNgramLM.load(lm_path)
             else:
                 logger.warning("LM not found at %s; falling back to AED 1-best", lm_path)
+
+    def _apply_gpu_memory_cap(self) -> None:
+        import torch
+
+        env_value = os.environ.get("FIRERED_GPU_MEMORY_FRACTION", "").strip()
+        value = self.cfg.gpu_memory_fraction
+        source = "config"
+        if env_value:
+            try:
+                value = float(env_value)
+                source = "env"
+            except ValueError:
+                logger.warning(
+                    "invalid FIRERED_GPU_MEMORY_FRACTION=%r; using config value",
+                    env_value,
+                )
+        if value <= 0:
+            print("[gpu] memory cap disabled", flush=True)
+            return
+        if not 0 < value < 1:
+            print(f"[gpu] invalid memory fraction={value}; cap skipped", flush=True)
+            return
+        if not torch.cuda.is_available():
+            print("[gpu] memory cap requested but CUDA is not available", flush=True)
+            return
+        torch.cuda.set_per_process_memory_fraction(value, device=0)
+        print(
+            f"[gpu] memory cap fraction={value:.3f} source={source}",
+            flush=True,
+        )
 
     @staticmethod
     def _install_torchaudio_stub() -> None:
