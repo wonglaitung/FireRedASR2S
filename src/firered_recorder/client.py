@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import logging
 import queue
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -11,6 +12,7 @@ import websockets
 from .audio import SAMPLE_RATE
 
 DEFAULT_URL = "ws://127.0.0.1:8000/ws"
+logger = logging.getLogger(__name__)
 
 
 @dataclass
@@ -47,7 +49,9 @@ class AsrStreamClient:
         self._outbox.put(None)
 
     async def run(self) -> None:
+        logger.info("websocket connecting %s", self.cfg.url)
         async with websockets.connect(self.cfg.url, max_size=None, open_timeout=10) as ws:
+            logger.info("websocket connected")
             await ws.send(json.dumps(start_message(self.cfg)))
             sender = asyncio.create_task(self._send_loop(ws))
             try:
@@ -56,10 +60,12 @@ class AsrStreamClient:
                         event = json.loads(raw)
                     except json.JSONDecodeError:
                         continue
+                    logger.info("event type=%s", event.get("type"))
                     self.on_event(event)
                     if event.get("type") == "stopped":
                         break
             finally:
+                logger.info("websocket closing")
                 self._outbox.put(None)
                 sender.cancel()
                 await asyncio.gather(sender, return_exceptions=True)
@@ -68,6 +74,7 @@ class AsrStreamClient:
         while True:
             item = await asyncio.to_thread(self._outbox.get)
             if item is None:
+                logger.info("sending stop")
                 await ws.send(json.dumps({"type": "stop"}))
                 return
             await ws.send(item)

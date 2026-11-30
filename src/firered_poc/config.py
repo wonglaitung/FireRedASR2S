@@ -21,11 +21,11 @@ class AudioConfig:
 class VadConfig:
     backend: str = "energy"
     energy_threshold: float = 0.02
-    pre_roll_ms: int = 300
-    post_roll_ms: int = 300
-    max_end_silence_ms: int = 450
+    pre_roll_ms: int = 500
+    post_roll_ms: int = 500
+    max_end_silence_ms: int = 550
     min_speech_ms: int = 250
-    hard_max_segment_ms: int = 15000
+    hard_max_segment_ms: int = 20000
     merge_gap_ms: int = 1200
     silero_model: str = ""
     silero_threshold: float = 0.5

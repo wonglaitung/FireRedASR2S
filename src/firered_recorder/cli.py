@@ -6,6 +6,7 @@ import sys
 
 from .client import DEFAULT_URL, RecorderConfig
 from .file_stream import stream_file
+from .logging_setup import setup_logging
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -28,6 +29,7 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main(argv: list[str] | None = None) -> int:
+    setup_logging()
     args = build_parser().parse_args(argv)
     cfg = RecorderConfig(
         url=args.url,

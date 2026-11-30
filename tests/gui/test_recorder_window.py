@@ -94,3 +94,16 @@ def test_subtitle_mode_shows_two_line_overlay(app) -> None:
         assert window.subtitle_btn.text() == "会议字幕"
     finally:
         window.close()
+
+
+def test_stop_keeps_window_open(app) -> None:
+    window = RecorderWindow(RecorderConfig())
+    try:
+        window.show()
+        app.processEvents()
+        window.stop_recording()
+        app.processEvents()
+        assert window.isVisible()
+        assert window.record_btn.isEnabled()
+    finally:
+        window.close()

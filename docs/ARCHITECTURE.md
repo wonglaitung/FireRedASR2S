@@ -1,6 +1,6 @@
 # FireRedASR2S 三语准实时语音识别系统 — 完整技术方案
 
-> 版本：v1.3
+> 版本：v1.4
 > 定位：**粤语 + 普通话 + 英文 + 句内混说**（code-switching，句内语码混用），**精度优先**（Accuracy First），句级出字。
 > 阶段策略：**初步设计以 FireRedASR2-AED 为默认后端（均衡/高并发）**，LLM 作为精度升级与低置信重解码路径；**只维护 FireRedASR2 一套引擎，不做跨引擎降级**。
 
@@ -462,13 +462,13 @@ audio:
 
 vad:
   backend: firered_vad_stream
-  pre_roll_ms: 300
-  post_roll_ms: 300
+  pre_roll_ms: 500
+  post_roll_ms: 500
   ring_buffer_ms: 400
-  max_end_silence_ms: 450      # accuracy: 550
+  max_end_silence_ms: 550      # accuracy: 550
   min_speech_ms: 250
   soft_max_segment_ms: 12000   # accuracy: 20000
-  hard_max_segment_ms: 15000   # accuracy: 30000
+  hard_max_segment_ms: 20000   # accuracy: 30000
   segment_overlap_ms: 400      # accuracy: 600
 
 asr:

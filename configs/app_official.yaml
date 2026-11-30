@@ -15,11 +15,11 @@ vad:
   silero_min_speech_ms: 250
   silero_max_speech_ms: 20000
   silero_window_size: 512
-  pre_roll_ms: 300
-  post_roll_ms: 300
-  max_end_silence_ms: 450
+  pre_roll_ms: 500
+  post_roll_ms: 500
+  max_end_silence_ms: 550
   min_speech_ms: 250
-  hard_max_segment_ms: 15000
+  hard_max_segment_ms: 20000
   merge_gap_ms: 1200
 
 postprocess:

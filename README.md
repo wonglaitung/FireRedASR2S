@@ -1,6 +1,6 @@
 # FireRedASR2S
 
-> 版本：v3.10
+> 版本：v3.13
 > 精度优先的粤语 / 普通话 / 英文句级语音转写系统，附桌面录音器与 Docker 后端。
 
 ---
@@ -12,11 +12,11 @@
 | 后端推理 | 官方 FireRedASR2-AED PyTorch，BF16，beam10；CPU 保留 sherpa ONNX 路径 |
 | 句级切分 | Silero VAD + pre/post roll + 句段合并 |
 | 后处理 | CT-Transformer 标点 + 保守 ITN + OpenCC 繁简 |
-| 桌面录音器 | PyQt6；听写/会议字幕双模式；停止后窗口保留；显示保存位置；保存 FLAC + CSV |
+| 桌面录音器 | PyQt6；听写/会议字幕双模式；文本后处理；保存 FLAC + CSV；本地运行日志 |
 | 后端 Docker | GPU 镜像使用官方 AED + 本地模型/代码缓存；CPU 镜像保留 sherpa |
 | 数据与评测 | 5 套验证集；严格英文 P/R/F1 + 混合 CER |
 | 本地留存 | 录音器目录下 `sessions/<id>/`：`audio.flac` + `segments.csv` + `session.json` |
-| 质量门禁 | `ruff` PASS；`pytest` 62 passed |
+| 质量门禁 | `ruff` PASS；`pytest` 67 passed |
 
 当前是 POC/内部验证阶段，不是生产成品；真实个人听写和会议数据尚未采集。
 
@@ -33,6 +33,8 @@
 - 桌面录音器：听写模式 + 会议字幕模式（两行、置顶、鼠标穿透、任务栏恢复）。
 - 桌面录音器、WAV CLI、WebSocket 后端、GPU Docker。
 - 每场录音一个 session 目录，保存 FLAC、分句 CSV 与元数据；CSV 可人工校对，JSONL 由脚本生成。
+- 录音器写本地日志到 `<录音器目录>/logs/`，记录启动、连接、麦克风、停止、异常和原生崩溃。
+- 显示层做 Phase 1 文本后处理：短停顿合并、句末标点拆分；训练 CSV 保留原始 ASR 段。
 
 ### 不做
 
@@ -181,7 +183,7 @@ server:
 
 vad:
   backend: silero
-  max_end_silence_ms: 450
+  max_end_silence_ms: 550
   merge_gap_ms: 1200
 
 asr:

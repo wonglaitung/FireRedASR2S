@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import logging
 import sys
 import time
 from pathlib import Path
@@ -27,7 +28,11 @@ from PyQt6.QtWidgets import (
 
 from .audio import PcmFramer, convert_capture, level_percent
 from .client import AsrStreamClient, RecorderConfig
+from .logging_setup import current_log_path
 from .storage import SessionArchive, default_session_dir
+from .textseg import refine_segments
+
+logger = logging.getLogger(__name__)
 
 ASSET_DIRS = (
     Path(__file__).resolve().parents[2] / "assets",
@@ -57,6 +62,7 @@ class MicCapture(QObject):
         self._format: QAudioFormat | None = None
         self._framer = PcmFramer()
         self._raw = b""
+        self._frames = 0
 
     def start(self) -> bool:
         device = self._device or QMediaDevices.defaultAudioInput()
@@ -77,13 +83,22 @@ class MicCapture(QObject):
         self._source = QAudioSource(device, fmt, self)
         self._io = self._source.start()
         if self._io is None:
+            logger.error("microphone start failed: %s", device.description())
             self.failed.emit("无法启动麦克风")
             return False
+        logger.info(
+            "microphone started device=%s rate=%s channels=%s format=%s",
+            device.description(),
+            fmt.sampleRate(),
+            fmt.channelCount(),
+            fmt.sampleFormat().name,
+        )
         self._io.readyRead.connect(self._on_ready)
         return True
 
     def stop(self) -> None:
         if self._source is not None:
+            logger.info("microphone stopping frames=%s", self._frames)
             self._source.stop()
             self._source.deleteLater()
             self._source = None
@@ -123,6 +138,7 @@ class MicCapture(QObject):
             self.stop()
             return
         for pcm in self._framer.push(samples):
+            self._frames += 1
             self.frame_ready.emit(pcm)
         if samples.size:
             self.level_changed.emit(level_percent(samples))
@@ -194,10 +210,8 @@ class SubtitleOverlay(QWidget):
         self.show()
         self.raise_()
 
-    def append_text(self, text: str) -> None:
-        if not text:
-            return
-        self.text.append(text)
+    def set_lines(self, lines: list[str]) -> None:
+        self.text.setPlainText("\n".join(lines))
         self.text.moveCursor(QTextCursor.MoveOperation.End)
         self.text.ensureCursorVisible()
         scrollbar = self.text.verticalScrollBar()
@@ -216,6 +230,7 @@ class ClientThread(QThread):
         try:
             asyncio.run(self._client.run())
         except Exception as exc:  # pragma: no cover - runtime failure path
+            logger.exception("client thread failed: %s", exc)
             self.failed.emit(str(exc))
 
     def send_audio(self, pcm: bytes) -> None:
@@ -232,8 +247,11 @@ class RecorderWindow(QMainWindow):
         self._client: ClientThread | None = None
         self._mic: MicCapture | None = None
         self._started_at = 0.0
+        self._stopping = False
         self._active_cfg: RecorderConfig | None = None
+        self._segments: list[dict] = []
         self._csv = SessionArchive()
+        self._audio_frames = 0
         self.subtitle = SubtitleOverlay()
 
         self.setWindowTitle("灵枢-录音器")
@@ -417,6 +435,12 @@ class RecorderWindow(QMainWindow):
         self.storage_label.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
         self.storage_label.setWordWrap(True)
         transcript_layout.addWidget(self.storage_label)
+        log_path = current_log_path()
+        self.log_label = QLabel(f"日志：{log_path if log_path else '未启用'}")
+        self.log_label.setObjectName("hint")
+        self.log_label.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+        self.log_label.setWordWrap(True)
+        transcript_layout.addWidget(self.log_label)
 
         self.transcript = QTextEdit()
         self.transcript.setReadOnly(True)
@@ -431,7 +455,7 @@ class RecorderWindow(QMainWindow):
         bottom.addStretch(1)
         self.clear_btn = QPushButton("清空文本")
         self.clear_btn.setObjectName("secondary")
-        self.clear_btn.clicked.connect(self.transcript.clear)
+        self.clear_btn.clicked.connect(self._clear_display)
         self.copy_btn = QPushButton("复制")
         self.copy_btn.setObjectName("secondary")
         self.copy_btn.clicked.connect(self._copy)
@@ -530,7 +554,17 @@ class RecorderWindow(QMainWindow):
             QMessageBox.warning(self, "地址无效", "后端地址需以 ws:// 或 wss:// 开头")
             return
 
+        self._segments = []
+        self._audio_frames = 0
+        self.transcript.clear()
+        self.subtitle.set_lines([])
         self._active_cfg = cfg
+        logger.info(
+            "start requested url=%s mode=%s lang=%s",
+            cfg.url,
+            cfg.mode,
+            cfg.lang,
+        )
         self.csv_label.setText("Session：等待音频")
         self.csv_label.setToolTip("收到 ready 并开始采集后创建 audio.wav / segments.csv")
 
@@ -540,6 +574,7 @@ class RecorderWindow(QMainWindow):
         self._client.finished.connect(self._on_client_finished)
         self._client.start()
 
+        self._stopping = False
         self.record_btn.setEnabled(False)
         self.stop_btn.setEnabled(True)
         self.url.setEnabled(False)
@@ -565,6 +600,7 @@ class RecorderWindow(QMainWindow):
             self.stop_recording()
             return
         if session_dir is not None:
+            logger.info("session directory created: %s", session_dir)
             self.csv_label.setText(f"Session：{session_dir.name}")
             self.csv_label.setToolTip(str(session_dir))
             self.storage_label.setText(f"保存位置：{session_dir}")
@@ -587,35 +623,57 @@ class RecorderWindow(QMainWindow):
         try:
             self._csv.write_pcm(pcm)
         except OSError as exc:
+            logger.exception("audio write failed: %s", exc)
             self.status.setText(f"音频写入失败：{exc}")
+            return
+        self._audio_frames += 1
+        if self._audio_frames % 500 == 0:
+            logger.info("audio progress frames=%s", self._audio_frames)
 
     def stop_recording(self) -> None:
+        if self._stopping:
+            logger.info("stop ignored: already stopping")
+            return
+        logger.info("stop requested frames=%s", self._audio_frames)
+        self._stopping = True
+
         if self._mic is not None:
             self._mic.stop()
             self._mic.deleteLater()
             self._mic = None
 
-        if self._client is not None:
-            self._client.stop()
-            self._client.wait(5000)
-            self._client.deleteLater()
-            self._client = None
+        self._timer.stop()
+        self.level.setValue(0)
+        self.record_btn.setEnabled(False)
+        self.stop_btn.setEnabled(False)
+        if self._client is None:
+            self._finish_stop()
+            return
+
+        self.status.setText("停止中…")
+        self._client.stop()
+
+    def _finish_stop(self) -> None:
+        logger.info("finish stop session=%s frames=%s", self._csv.path, self._audio_frames)
+        client = self._client
+        self._client = None
+        if client is not None:
+            client.deleteLater()
 
         self._csv.close()
         self._active_cfg = None
-        self._timer.stop()
-        self.level.setValue(0)
+        self._stopping = False
+        self.timer_label.setText("00:00")
         self.record_btn.setEnabled(True)
         self.stop_btn.setEnabled(False)
         self.url.setEnabled(True)
         self.mode.setEnabled(True)
         self.lang.setEnabled(True)
         self.device.setEnabled(True)
-        if self.status.text().startswith(("连接", "录音")):
-            if self._csv.path is not None:
-                self.status.setText(f"已停止；Session 已保存：{self._csv.path.name}")
-            else:
-                self.status.setText("已停止")
+        if self._csv.path is not None:
+            self.status.setText(f"已停止；Session 已保存：{self._csv.path.name}")
+        else:
+            self.status.setText("已停止")
 
     def _on_event(self, event: dict) -> None:
         kind = event.get("type")
@@ -637,17 +695,36 @@ class RecorderWindow(QMainWindow):
             return
         start_ms = int(event.get("start_ms", 0))
         end_ms = int(event.get("end_ms", start_ms))
+        logger.info(
+            "final segment start_ms=%s end_ms=%s chars=%s",
+            start_ms,
+            end_ms,
+            len(text),
+        )
         try:
             self._csv.write(start_ms, end_ms, text)
         except OSError as exc:
             self.status.setText(f"CSV 写入失败：{exc}")
-        stamp = f"{start_ms // 60000:02d}:{start_ms // 1000 % 60:02d}"
-        if self.transcript.toPlainText():
-            self.transcript.append("")
-        self.transcript.append(f"[{stamp}] {text}")
-        self.subtitle.append_text(text)
-        self._scroll_to_bottom()
+        self._segments.append(
+            {"start_ms": start_ms, "end_ms": end_ms, "text": text}
+        )
+        self._render_refined()
         self.draft.setText("")
+
+    def _render_refined(self) -> None:
+        lines = refine_segments(self._segments)
+        rendered = []
+        for line in lines:
+            stamp = f"{line.start_ms // 60000:02d}:{line.start_ms // 1000 % 60:02d}"
+            rendered.append(f"[{stamp}] {line.text}")
+        self.transcript.setPlainText("\n".join(rendered))
+        self._scroll_to_bottom()
+        self.subtitle.set_lines([line.text for line in lines[-2:]])
+
+    def _clear_display(self) -> None:
+        self._segments = []
+        self.transcript.clear()
+        self.subtitle.set_lines([])
 
     def _scroll_to_bottom(self) -> None:
         self.transcript.moveCursor(QTextCursor.MoveOperation.End)
@@ -682,13 +759,13 @@ class RecorderWindow(QMainWindow):
         super().changeEvent(event)
 
     def _on_failed(self, message: str) -> None:
+        logger.error("recorder failure: %s", message)
         self.status.setText(f"错误：{message}")
         if self._client is not None or self._mic is not None:
             self.stop_recording()
 
     def _on_client_finished(self) -> None:
-        if self._client is not None:
-            self.stop_recording()
+        self._finish_stop()
 
     def _tick(self) -> None:
         elapsed = int(time.monotonic() - self._started_at)
@@ -703,7 +780,11 @@ class RecorderWindow(QMainWindow):
         QDesktopServices.openUrl(QUrl.fromLocalFile(str(path)))
 
     def closeEvent(self, event) -> None:  # noqa: N802
+        logger.info("window close requested")
         self.stop_recording()
+        if self._client is not None:
+            self._client.wait(10000)
+        self._finish_stop()
         self.subtitle.close()
         super().closeEvent(event)
 
