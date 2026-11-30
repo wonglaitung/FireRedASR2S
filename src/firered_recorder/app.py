@@ -608,7 +608,7 @@ class RecorderWindow(QMainWindow):
 
         self._mic = MicCapture(self._selected_device(), self)
         self._mic.frame_ready.connect(self._write_audio)
-        self._mic.frame_ready.connect(self._client.send_audio)
+        self._mic.frame_ready.connect(self._send_audio)
         self._mic.level_changed.connect(self.level.setValue)
         self._mic.failed.connect(self._on_failed)
         if not self._mic.start():
@@ -618,6 +618,11 @@ class RecorderWindow(QMainWindow):
         self._started_at = time.monotonic()
         self._timer.start()
         self.status.setText("录音中")
+
+    def _send_audio(self, pcm: bytes) -> None:
+        if self._client is None or self._stopping:
+            return
+        self._client.send_audio(pcm)
 
     def _write_audio(self, pcm: bytes) -> None:
         try:
@@ -638,6 +643,13 @@ class RecorderWindow(QMainWindow):
         self._stopping = True
 
         if self._mic is not None:
+            try:
+                self._mic.frame_ready.disconnect(self._write_audio)
+                self._mic.frame_ready.disconnect(self._send_audio)
+                self._mic.level_changed.disconnect(self.level.setValue)
+                self._mic.failed.disconnect(self._on_failed)
+            except TypeError:
+                pass
             self._mic.stop()
             self._mic.deleteLater()
             self._mic = None
