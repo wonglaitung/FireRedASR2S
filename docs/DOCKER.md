@@ -1,6 +1,6 @@
 # FireRedASR2S 后端 Docker 镜像
 
-> 版本：v1.16
+> 版本：v1.17
 > 目标：把后端依赖、配置和模型打包成镜像，服务器只需 `docker run` 即可提供 WebSocket API。
 > 录音器仍在 Windows/本机独立运行，通过 `ws://<宿主机IP>:8000/ws` 连接。
 
@@ -299,7 +299,21 @@ PYTHONPATH=src python3 -m firered_recorder \
 
 > 本机 8000 端口已被其他容器占用，验证时使用 `-p 8100:8000`；实际部署按宿主机端口调整。
 
-### 8.2 日志格式与排障字段
+### 8.2 推理队列与背压
+
+- 单进程只有一个 ASR worker，推理串行。
+- 每个 WS 连接最多保留 **3 个待处理语音段**（排队中 + 推理中）。
+- 队列满时服务端返回：
+
+```json
+{"type": "error", "code": "QUEUE_FULL", "message": "服务端待处理语音段已满（最多 3 段），请稍后重试"}
+```
+
+随后以 **1013** 关闭；客户端提示用户并停止本次录音，不自动重连、不静默丢音频。
+- `/health` 增加 `queued_segments`，日志增加 `asr_queued pending=N`、`asr_dequeued queue_wait_ms=N` 和 `ws_queue_full`。
+- WebSocket 协议 ping 仍关闭；心跳/超时需等实际推理耗时分布确认后再设置。
+
+### 8.3 日志格式与排障字段
 
 后端统一使用 **ISO 8601 时间 + 级别 + logger + 结构化 key=value**：
 
@@ -317,7 +331,9 @@ PYTHONPATH=src python3 -m firered_recorder \
 | `start_ms` / `end_ms` | 音频段在会话内的起止时间 |
 | `chars` | 识别结果字符数；**不记录正文** |
 | `elapsed_ms` | 段级耗时 |
-| `active` / `max` | 当前连接数/上限 |
+| `queue_wait_ms` | 段在队列中的等待时间 |
+| `last_rx_ago_ms` | 连接关闭前最后一次收到消息的间隔 |
+| `active` / `max` / `queued` | 当前连接数/上限/全局排队段数 |
 | `error_type` | 异常类型；完整堆栈只进日志，不回传客户端 |
 
 排障顺序：

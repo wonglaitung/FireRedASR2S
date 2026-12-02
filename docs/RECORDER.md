@@ -1,6 +1,6 @@
 # 灵枢-录音器（桌面录音转写器）
 
-> 版本：v2.13
+> 版本：v2.14
 > 目标：在本项目内做一个**独立桌面录音器**：麦克风录音 → WebSocket 推流 → 后端逐句返回文字 → 窗口内流式展示。
 
 ---
@@ -141,6 +141,7 @@ PYTHONPATH=src python3 scripts/export_train_jsonl.py sessions/<id>
 关键字段：
 
 - `event`：`logging_start`、`ws_connect`、`ws_connected`、`ws_event`、`record_start`、`session_created`、`audio_progress`、`asr_final`、`backend_error`、`record_finished`、`process_exit`
+- `session_id` 与 `code` 用于对齐服务端 `QUEUE_FULL`、`PROTOCOL_ERROR`、`SERVER_BUSY`
 - `session_id`：后端 `ready` 返回的追踪 ID；前端写入日志，便于和 `docker logs` 对齐
 - `frames` / `chars` / `elapsed_ms` / `code`：定位采集、识别和错误路径
 - 不记录转写正文；异常堆栈只写本地日志文件
@@ -333,7 +334,7 @@ tests/gui/test_recorder_window.py
 | 检查 | 结果 |
 | --- | --- |
 | `ruff check .` | PASS |
-| `pytest` | **78 passed**（全仓库；含录音器协议、音频转换、GUI 冒烟、自动滚动、CSV 持久化、真实后端文件推流、3 连接上限） |
+| `pytest` | **82 passed**（全仓库；含录音器协议、音频转换、GUI 冒烟、自动滚动、CSV 持久化、真实后端文件推流、3 连接上限） |
 | GUI 冒烟 | offscreen 渲染 980×680 窗口，截图保存在本机临时目录（未入库） |
 | 文件模式 E2E | 真实后端返回 2 条 `final`：`昨天是MONDAY。` / `TODAY IS礼拜二。THE DAY AFTER TOMORROW是星期三。` |
 | GitHub Actions | `build-recorder` run `45915057637` 成功；artifact 约 103MB |
@@ -400,7 +401,14 @@ python scripts\build_recorder.py --onefile
 - **未做**：托盘/快捷键、录音文件保存、断线重连、自动重连、打包安装包。
 - **未验证**：真实麦克风长时录音、设备热插拔、48k/立体声设备兼容性。
 
-### 10.1 客户端接入经验
+### 10.1 队列满与背压
+
+- 服务端每连接最多 3 个待处理段；超过时返回 `QUEUE_FULL`，客户端显示“待处理语音段已满（最多 3 段）”。
+- 客户端收到后停止本次录音，不自动重连，不静默丢弃已采集音频。
+- 服务端 1013 如果没有对应事件到达，客户端显示通用“服务端繁忙”兜底。
+- 协议错误返回 `PROTOCOL_ERROR` 并以 1008 关闭；客户端保留具体提示。
+
+### 10.2 客户端接入经验
 
 - 后端最多 **3 个 WS 连接**；第 4 个返回 `SERVER_BUSY` 并以 **1013** 关闭。
 - `error` 事件可能在关闭时丢失，客户端必须同时识别 1013 并合成 busy 提示。

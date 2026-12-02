@@ -53,6 +53,7 @@ class AsrStreamClient:
     async def run(self) -> None:
         logger.info("event=ws_connect url=%s", self.cfg.url)
         saw_busy = False
+        saw_error = False
         try:
             async with websockets.connect(
                 self.cfg.url,
@@ -80,7 +81,9 @@ class AsrStreamClient:
                             event.get("session_id", self.session_id) or "-",
                             event.get("code", ""),
                         )
-                        if event.get("code") == "SERVER_BUSY":
+                        if event.get("type") == "error":
+                            saw_error = True
+                        if event.get("code") in {"SERVER_BUSY", "QUEUE_FULL"}:
                             saw_busy = True
                         self.on_event(event)
                         if event.get("type") == "stopped":
@@ -99,9 +102,12 @@ class AsrStreamClient:
                         {
                             "type": "error",
                             "code": "SERVER_BUSY",
-                            "message": "服务端连接数已满（最多 3 个），请稍后重试",
+                            "message": "服务端繁忙（连接数已满或处理队列已满），请稍后重试",
                         }
                     )
+                return
+            if close_code == 1008 and saw_error:
+                logger.warning("event=ws_protocol_closed close_code=1008")
                 return
             logger.error("event=ws_failed close_code=%s", close_code)
             raise

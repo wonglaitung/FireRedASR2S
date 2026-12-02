@@ -62,14 +62,88 @@ def configure_logging() -> None:
     logging.config.dictConfig(LOG_CONFIG)
 
 
+MAX_PENDING_SEGMENTS = 3
+
+
+class _ProtocolError(Exception):
+    def __init__(self, code: str, message: str, close_code: int = 1008) -> None:
+        super().__init__(message)
+        self.code = code
+        self.message = message
+        self.close_code = close_code
+
+
+class _ConnectionState:
+    def __init__(self, websocket: WebSocket, session_id: str) -> None:
+        self.websocket = websocket
+        self.session_id = session_id
+        self.send_lock = asyncio.Lock()
+        self.pending = 0
+        self.drained = asyncio.Event()
+        self.drained.set()
+        self.closed = False
+        self.close_sent = False
+
+    def reserve(self) -> bool:
+        if self.pending >= MAX_PENDING_SEGMENTS:
+            return False
+        self.pending += 1
+        self.drained.clear()
+        return True
+
+    def release(self) -> None:
+        self.pending = max(0, self.pending - 1)
+        if self.pending == 0:
+            self.drained.set()
+
+    async def send_json(self, payload: dict) -> bool:
+        async with self.send_lock:
+            if self.closed:
+                return False
+            try:
+                await self.websocket.send_json(payload)
+                return True
+            except Exception:
+                self.closed = True
+                logger.warning(
+                    "event=ws_send_failed session_id=%s event_type=%s",
+                    self.session_id,
+                    payload.get("type", ""),
+                )
+                return False
+
+    async def close(self, code: int, reason: str = "") -> None:
+        async with self.send_lock:
+            if self.close_sent:
+                return
+            self.close_sent = True
+            self.closed = True
+            try:
+                await self.websocket.close(code=code, reason=reason)
+            except Exception:
+                logger.info(
+                    "event=ws_close_failed session_id=%s close_code=%s",
+                    self.session_id,
+                    code,
+                )
+
+
+class _Job:
+    def __init__(self, state: _ConnectionState, segment: Segment, segment_id: int) -> None:
+        self.state = state
+        self.segment = segment
+        self.segment_id = segment_id
+        self.queued_at = time.monotonic()
+
+
 async def _send_segment(
-    websocket: WebSocket,
+    state: _ConnectionState,
     engine: ASRAdapter,
     post: Postprocessor,
     segment: Segment,
     segment_id: int,
-    session_id: str,
 ) -> None:
+    session_id = state.session_id
     started = time.monotonic()
     logger.info(
         "event=asr_start session_id=%s segment_id=%s start_ms=%s end_ms=%s bytes=%s",
@@ -92,7 +166,7 @@ async def _send_segment(
             type(exc).__name__,
             int((time.monotonic() - started) * 1000),
         )
-        await websocket.send_json(
+        await state.send_json(
             {
                 "type": "error",
                 "code": "ASR_FAILED",
@@ -120,7 +194,7 @@ async def _send_segment(
         len(text),
         elapsed_ms,
     )
-    await websocket.send_json(
+    await state.send_json(
         {
             "type": "final",
             "segment_id": segment_id,
@@ -131,6 +205,99 @@ async def _send_segment(
     )
 
 
+async def _asr_worker(
+    queue: asyncio.Queue[_Job],
+    engine: ASRAdapter,
+    post: Postprocessor,
+) -> None:
+    while True:
+        job = await queue.get()
+        queue_wait_ms = int((time.monotonic() - job.queued_at) * 1000)
+        logger.info(
+            "event=asr_dequeued session_id=%s segment_id=%s queue_wait_ms=%s",
+            job.state.session_id,
+            job.segment_id,
+            queue_wait_ms,
+        )
+        try:
+            if job.state.closed:
+                logger.info(
+                    "event=asr_skipped session_id=%s segment_id=%s reason=closed",
+                    job.state.session_id,
+                    job.segment_id,
+                )
+                continue
+            await _send_segment(job.state, engine, post, job.segment, job.segment_id)
+        except Exception:
+            logger.exception(
+                "event=asr_worker_failed session_id=%s segment_id=%s",
+                job.state.session_id,
+                job.segment_id,
+            )
+        finally:
+            job.state.release()
+            queue.task_done()
+
+
+async def _protocol_error(state: _ConnectionState, error: _ProtocolError) -> None:
+    logger.warning(
+        "event=ws_protocol_error session_id=%s code=%s close_code=%s",
+        state.session_id,
+        error.code,
+        error.close_code,
+    )
+    await state.send_json(
+        {"type": "error", "code": error.code, "message": error.message}
+    )
+    await state.close(error.close_code, error.message)
+
+
+def _validate_start(payload: dict, cfg: AppConfig) -> None:
+    if payload.get("format", "pcm_s16le") != "pcm_s16le":
+        raise _ProtocolError("PROTOCOL_ERROR", "不支持的音频格式")
+    try:
+        sample_rate = int(payload.get("sample_rate", cfg.audio.sample_rate))
+    except (TypeError, ValueError) as exc:
+        raise _ProtocolError("PROTOCOL_ERROR", "sample_rate 必须是整数") from exc
+    if sample_rate != cfg.audio.sample_rate:
+        raise _ProtocolError("PROTOCOL_ERROR", "采样率必须为 16000")
+
+
+async def _enqueue_segment(
+    state: _ConnectionState,
+    queue: asyncio.Queue[_Job],
+    segment: Segment,
+    segment_id: int,
+) -> bool:
+    if state.closed:
+        return False
+    if not state.reserve():
+        logger.warning(
+            "event=ws_queue_full session_id=%s segment_id=%s pending=%s max=%s",
+            state.session_id,
+            segment_id,
+            state.pending,
+            MAX_PENDING_SEGMENTS,
+        )
+        await _protocol_error(
+            state,
+            _ProtocolError(
+                "QUEUE_FULL",
+                f"服务端待处理语音段已满（最多 {MAX_PENDING_SEGMENTS} 段），请稍后重试",
+                1013,
+            ),
+        )
+        return False
+    queue.put_nowait(_Job(state, segment, segment_id))
+    logger.info(
+        "event=asr_queued session_id=%s segment_id=%s pending=%s",
+        state.session_id,
+        segment_id,
+        state.pending,
+    )
+    return True
+
+
 def create_app(config_path: str = "configs/app.yaml") -> FastAPI:
     cfg = AppConfig.load(config_path)
     engine = build_asr(cfg.asr)
@@ -138,6 +305,7 @@ def create_app(config_path: str = "configs/app.yaml") -> FastAPI:
     active = {"connections": 0}
     max_connections = int(cfg.server.max_ws_connections)
     idle_timeout = float(cfg.server.websocket_idle_timeout_s)
+    job_queue: asyncio.Queue[_Job] = asyncio.Queue()
 
     async def _log_connections() -> None:
         interval = float(cfg.server.connection_log_interval_s)
@@ -146,20 +314,23 @@ def create_app(config_path: str = "configs/app.yaml") -> FastAPI:
         while True:
             await asyncio.sleep(interval)
             logger.info(
-                "event=connections_active active=%s max=%s",
+                "event=connections_active active=%s max=%s queued=%s",
                 active["connections"],
                 max_connections,
+                job_queue.qsize(),
             )
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI):
-        task = asyncio.create_task(_log_connections())
+        log_task = asyncio.create_task(_log_connections())
+        worker_task = asyncio.create_task(_asr_worker(job_queue, engine, post))
         try:
             yield
         finally:
-            task.cancel()
+            for task in (log_task, worker_task):
+                task.cancel()
             with suppress(asyncio.CancelledError):
-                await task
+                await asyncio.gather(log_task, worker_task)
 
     app = FastAPI(title="FireRedASR2S POC", lifespan=lifespan)
 
@@ -170,6 +341,7 @@ def create_app(config_path: str = "configs/app.yaml") -> FastAPI:
             "asr_backend": cfg.asr.backend,
             "active_connections": active["connections"],
             "max_connections": max_connections,
+            "queued_segments": job_queue.qsize(),
         }
 
     @app.websocket("/ws")
@@ -196,8 +368,11 @@ def create_app(config_path: str = "configs/app.yaml") -> FastAPI:
         active["connections"] += 1
         session: Session | None = None
         session_id = uuid.uuid4().hex
+        state = _ConnectionState(websocket, session_id)
         segment_id = 0
         audio_bytes = 0
+        close_reason = "peer_closed"
+        last_receive_at = time.monotonic()
         logger.info(
             "event=ws_connected session_id=%s active=%s max=%s",
             session_id,
@@ -216,23 +391,59 @@ def create_app(config_path: str = "configs/app.yaml") -> FastAPI:
                     else:
                         message = await websocket.receive()
                 except asyncio.TimeoutError:
+                    close_reason = "idle_timeout"
                     logger.warning(
                         "event=ws_idle_timeout session_id=%s timeout_s=%s",
                         session_id,
                         idle_timeout,
                     )
-                    await websocket.close(code=1001)
+                    await state.close(1001, "idle timeout")
                     break
+                last_receive_at = time.monotonic()
                 if message.get("type") == "websocket.disconnect":
+                    close_reason = "client_disconnect"
+                    logger.info(
+                        "event=ws_client_disconnected session_id=%s close_code=%s "
+                        "reason=%s",
+                        session_id,
+                        message.get("code", ""),
+                        message.get("reason", ""),
+                    )
                     break
 
                 text = message.get("text")
                 data = message.get("bytes")
 
                 if text is not None:
-                    payload = json.loads(text)
+                    try:
+                        payload = json.loads(text)
+                    except json.JSONDecodeError:
+                        close_reason = "invalid_json"
+                        await _protocol_error(
+                            state, _ProtocolError("PROTOCOL_ERROR", "消息必须是合法 JSON")
+                        )
+                        break
+                    if not isinstance(payload, dict):
+                        close_reason = "invalid_payload"
+                        await _protocol_error(
+                            state, _ProtocolError("PROTOCOL_ERROR", "消息必须是 JSON 对象")
+                        )
+                        break
                     kind = payload.get("type")
                     if kind == "start":
+                        if session is not None:
+                            close_reason = "duplicate_start"
+                            await _protocol_error(
+                                state,
+                                _ProtocolError("PROTOCOL_ERROR", "会话已经开始", 1008),
+                            )
+                            break
+                        try:
+                            _validate_start(payload, cfg)
+                        except _ProtocolError as error:
+                            close_reason = "invalid_start"
+                            await _protocol_error(state, error)
+                            break
                         session = build_session(cfg)
                         segment_id = 0
                         audio_bytes = 0
@@ -242,49 +453,111 @@ def create_app(config_path: str = "configs/app.yaml") -> FastAPI:
                             payload.get("mode", ""),
                             payload.get("lang", ""),
                         )
-                        await websocket.send_json({"type": "ready", "session_id": session_id})
+                        if not await state.send_json(
+                            {"type": "ready", "session_id": session_id}
+                        ):
+                            close_reason = "ready_send_failed"
+                            break
                     elif kind == "stop":
+                        if session is None:
+                            close_reason = "stop_without_start"
+                            await _protocol_error(
+                                state,
+                                _ProtocolError("PROTOCOL_ERROR", "会话尚未开始", 1008),
+                            )
+                            break
                         flushed = 0
-                        if session is not None:
-                            for segment in session.flush():
-                                segment_id += 1
-                                flushed += 1
-                                await _send_segment(
-                                    websocket, engine, post, segment, segment_id, session_id
-                                )
+                        queue_overflow = False
+                        for segment in session.flush():
+                            segment_id += 1
+                            flushed += 1
+                            if not await _enqueue_segment(
+                                state, job_queue, segment, segment_id
+                            ):
+                                close_reason = "queue_full"
+                                queue_overflow = True
+                                break
+                        if queue_overflow:
+                            break
+                        await state.drained.wait()
                         logger.info(
                             "event=session_stop session_id=%s audio_bytes=%s "
-                            "segments=%s",
+                            "segments=%s pending=%s",
                             session_id,
                             audio_bytes,
                             flushed,
+                            state.pending,
                         )
-                        await websocket.send_json({"type": "stopped", "session_id": session_id})
+                        await state.send_json(
+                            {"type": "stopped", "session_id": session_id}
+                        )
+                        close_reason = "normal_stop"
                         break
-                elif data is not None and session is not None:
+                    else:
+                        close_reason = "unknown_message_type"
+                        await _protocol_error(
+                            state,
+                            _ProtocolError(
+                                "PROTOCOL_ERROR", f"未知消息类型：{kind!r}", 1008
+                            ),
+                        )
+                        break
+                elif data is not None:
+                    if session is None:
+                        close_reason = "audio_before_start"
+                        await _protocol_error(
+                            state,
+                            _ProtocolError("PROTOCOL_ERROR", "请先发送 start", 1008),
+                        )
+                        break
                     audio_bytes += len(data)
+                    queue_overflow = False
                     for segment in session.push_pcm(data):
                         segment_id += 1
-                        await _send_segment(
-                            websocket, engine, post, segment, segment_id, session_id
-                        )
-        except WebSocketDisconnect:
-            logger.info("event=ws_disconnected session_id=%s", session_id)
+                        if not await _enqueue_segment(
+                            state, job_queue, segment, segment_id
+                        ):
+                            close_reason = "queue_full"
+                            queue_overflow = True
+                            break
+                    if queue_overflow:
+                        break
+        except WebSocketDisconnect as exc:
+            close_reason = "websocket_disconnect"
+            logger.info(
+                "event=ws_disconnected session_id=%s close_code=%s reason=%s",
+                session_id,
+                exc.code,
+                exc.reason,
+            )
         except Exception:
+            close_reason = "server_error"
             logger.exception("event=ws_failed session_id=%s", session_id)
             raise
         finally:
             session = None
+            state.closed = True
+            if state.pending:
+                logger.info(
+                    "event=ws_closed_pending session_id=%s pending=%s queued=%s",
+                    session_id,
+                    state.pending,
+                    job_queue.qsize(),
+                )
             active["connections"] -= 1
             logger.info(
-                "event=ws_closed session_id=%s active=%s max=%s audio_bytes=%s",
+                "event=ws_closed session_id=%s close_reason=%s active=%s max=%s "
+                "audio_bytes=%s last_rx_ago_ms=%s",
                 session_id,
+                close_reason,
                 active["connections"],
                 max_connections,
                 audio_bytes,
+                int((time.monotonic() - last_receive_at) * 1000),
             )
 
     return app
+
 
 
 def _lan_ipv4_addresses() -> list[str]:

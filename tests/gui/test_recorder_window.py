@@ -152,3 +152,22 @@ def test_server_busy_keeps_connection_limit_message(app) -> None:
         assert window.isVisible()
     finally:
         window.close()
+
+
+def test_queue_full_keeps_specific_message(app) -> None:
+    window = RecorderWindow(RecorderConfig())
+    try:
+        window.show()
+        app.processEvents()
+        window._on_event(
+            {
+                "type": "error",
+                "code": "QUEUE_FULL",
+                "message": "服务端待处理语音段已满（最多 3 段）",
+            }
+        )
+        app.processEvents()
+        assert "3 段" in window.status.text()
+        assert window.record_btn.isEnabled()
+    finally:
+        window.close()

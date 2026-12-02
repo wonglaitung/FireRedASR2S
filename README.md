@@ -1,6 +1,6 @@
 # FireRedASR2S
 
-> 版本：v3.21
+> 版本：v3.22
 > 精度优先的粤语 / 普通话 / 英文句级语音转写系统，附桌面录音器与 Docker 后端。
 
 ---
@@ -16,7 +16,7 @@
 | 后端 Docker | GPU 镜像使用官方 AED + 本地模型/代码缓存；CPU 镜像保留 sherpa |
 | 数据与评测 | 5 套验证集；严格英文 P/R/F1 + 混合 CER |
 | 本地留存 | 录音器目录下 `sessions/<id>/`：`audio.flac` + `segments.csv` + `session.json` |
-| 质量门禁 | `ruff` PASS；`pytest` 78 passed |
+| 质量门禁 | `ruff` PASS；`pytest` 82 passed |
 
 当前是 POC/内部验证阶段，不是生产成品；真实个人听写和会议数据尚未采集。
 
@@ -32,7 +32,7 @@
 - 会议全文转写：多人、远场、只出全文，不区分说话人。
 - 桌面录音器：听写模式 + 会议字幕模式（两行、置顶、鼠标穿透、任务栏恢复）。
 - 桌面录音器、WAV CLI、WebSocket 后端、GPU Docker。
-- 后端最多 3 个 WebSocket 连接；推理仍单模型串行，第 4 个连接返回 `SERVER_BUSY`。
+- 后端最多 3 个 WebSocket 连接；单 ASR worker 串行推理，每连接最多 3 个待处理语音段，队列满返回 `QUEUE_FULL`。
 - 每场录音一个 session 目录，保存 FLAC、分句 CSV 与元数据；CSV 可人工校对，JSONL 由脚本生成。
 - 录音器写本地日志到 `<录音器目录>/logs/`，记录启动、连接、麦克风、停止、异常和原生崩溃。
 - 显示层做 Phase 1 文本后处理：短停顿合并、句末标点拆分；训练 CSV 保留原始 ASR 段。

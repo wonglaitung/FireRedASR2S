@@ -739,6 +739,12 @@ class RecorderWindow(QMainWindow):
                 self._status_override = (
                     f"服务端连接数已满（最多 {max_connections} 个），请稍后重试"
                 )
+            elif code == "QUEUE_FULL":
+                self._status_override = (
+                    "服务端待处理语音段已满（最多 3 段），请稍后重试"
+                )
+            elif code == "PROTOCOL_ERROR":
+                self._status_override = f"协议错误：{message}"
             else:
                 self._status_override = f"错误：{message}"
             self.status.setText(self._status_override)
