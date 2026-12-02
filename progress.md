@@ -74,7 +74,7 @@ Last updated: 2026-11-30
 - [x] GitHub Actions `build-recorder` 构建 v0.12.0 成功（run 46426117154，artifact 约 104MB）。
 - [x] GitHub Actions `build-recorder` 构建 v0.13.0 成功（run 46436662629，artifact 约 104MB；日志可追踪版本）。
 - [x] GitHub Actions `build-recorder` 构建 v0.14.0 成功（run 46994305873，artifact 约 104MB；含 3 段队列与协议错误处理）。
-- [x] Docker GPU 镜像重新导出（含统一日志）：`dist/firered-asr-gpu.tar.gz`，sha256 `00412d6e8c317bdc3cdf9e6d7f842cb3817f06a4623323bb8373fed5bd346f89`。
+- [x] Docker GPU 镜像重新导出（含统一日志、3 段队列与协议校验）：`dist/firered-asr-gpu.tar.gz`，sha256 `00412d6e8c317bdc3cdf9e6d7f842cb3817f06a4623323bb8373fed5bd346f89`。
 - [x] 后端每 30s 打印 `[connections] active=N`；`/health` 返回 `active_connections`。
 - [ ] 采集个人听写 pilot 100–200 条，并用单句 harness 跑基线。
 - [ ] 采集会议 pilot 3 场，并用全文/切分 harness 跑基线。
