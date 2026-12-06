@@ -33,7 +33,8 @@ Last updated: 2026-11-30
 - 简单 OOV 词表纠错收益有限：F1 90.3% → 90.8%。
 
 ## 已完成
-- `docs/VIDEO_SCRIPT.md` v1.0：十分钟视频文案，覆盖现场演示、架构、成本公式、复制步骤、准确率边界、翻译层与录制清单。
+- 视频文案截图素材：`assets/video/recorder-main.png`、`assets/video/recorder-mixed-crop.png`、`assets/video/recorder-subtitle.png`。
+- `docs/VIDEO_SCRIPT.md` v1.1：十分钟视频文案；现场演示改为静态截图，新增截图规范与素材清单。
 - 编码规约已从 `/data/smart-hub/docs/convention/` 复制到 `docs/convention/`；`AGENTS.md` 与 `docs/README.md` 已建立引用。
 - `README.md` v3.22：按当前状态重写：官方 AED、GPU Docker、最多 3 个 WS 连接、单 worker/3 段队列、听写/字幕双模式、FLAC/CSV、文本后处理、统一日志字段、空闲连接、显存上限、cache 释放、10s 硬切与压力脚本。
 - `docs/README.md` v1.3：文档索引与推荐阅读顺序，新增视频文案。
