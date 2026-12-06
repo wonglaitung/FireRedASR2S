@@ -1,6 +1,6 @@
 # 文档索引
 
-> 版本：v1.2
+> 版本：v1.3
 > 本目录存放 FireRedASR2S POC 的设计、实现、数据、部署与演化文档。
 
 ---
@@ -15,6 +15,7 @@
 | [`DATA.md`](DATA.md) | 个人听写/会议全文的数据采集、标注、划分与校验规范 | 数据/评测 |
 | [`RECORDER.md`](RECORDER.md) | 桌面录音器协议、跨机器部署、Windows 打包 | 前端/使用 |
 | [`DOCKER.md`](DOCKER.md) | CPU/GPU 后端镜像、运行、端口与模型缓存 | 部署/运维 |
+| [`VIDEO_SCRIPT.md`](VIDEO_SCRIPT.md) | 十分钟三语语音转写/即时翻译视频文案、成本讲解与录制清单 | 内容/演示 |
 | [`convention/`](convention/) | 编码、提交、安全、日志、并发与 AI 应用规约 | 开发/评审 |
 
 ---
