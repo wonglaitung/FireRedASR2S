@@ -1,8 +1,8 @@
-> **如果 FireRedASR2S 帮到了你，欢迎在 [GitHub](https://github.com/wonglaitung/FireRedASR2S) 点个 Star。** 你的一次点击，是我继续维护的动力，也能让更多需要粤语 / 普通话 / 英文混说转写的人发现它。
+> ⭐ **如果 FireRedASR2S 帮到了你，欢迎在 [GitHub](https://github.com/wonglaitung/FireRedASR2S) 点个 Star。** 你的一次点击，是我继续维护的动力，也能让更多需要粤语 / 普通话 / 英文混说转写的人发现它。
 
 # FireRedASR2S
 
-> 版本：v3.23
+> 版本：v3.24
 > 精度优先的粤语 / 普通话 / 英文句级语音转写系统，附桌面录音器与 Docker 后端。
 
 ---
