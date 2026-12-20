@@ -1,6 +1,6 @@
 # Progress
 
-Last updated: 2026-11-30
+Last updated: 2026-12-20
 
 ## 当前状态
 - 正式方案 v1.3：默认 FireRedASR2-AED；LLM 仅作为后续精度升级路径，当前不接入。
@@ -36,7 +36,7 @@ Last updated: 2026-11-30
 - 视频文案截图素材：`assets/video/recorder-main.png`、`assets/video/recorder-mixed-crop.png`、`assets/video/recorder-subtitle.png`。
 - `docs/VIDEO_SCRIPT.md` v1.1：十分钟视频文案；现场演示改为静态截图，新增截图规范与素材清单。
 - 编码规约已从 `/data/smart-hub/docs/convention/` 复制到 `docs/convention/`；`AGENTS.md` 与 `docs/README.md` 已建立引用。
-- `README.md` v3.22：按当前状态重写：官方 AED、GPU Docker、最多 3 个 WS 连接、单 worker/3 段队列、听写/字幕双模式、FLAC/CSV、文本后处理、统一日志字段、空闲连接、显存上限、cache 释放、10s 硬切与压力脚本。
+- `README.md` v3.23：按当前状态重写：官方 AED、GPU Docker、最多 3 个 WS 连接、单 worker/3 段队列、听写/字幕双模式、FLAC/CSV、文本后处理、统一日志字段、空闲连接、显存上限、cache 释放、10s 硬切与压力脚本；文首增加 GitHub Star 呼吁。
 - `docs/README.md` v1.3：文档索引与推荐阅读顺序，新增视频文案。
 - `docs/ARCHITECTURE.md` v1.8：三语（粤/普/英 + 混说）、精度优先方案、3 连接、单 worker/3 段队列边界、日志可观测性。
 - `docs/POC.md` v3.12：AED-only POC、官方 AED 对照、端到端、MCE/WSYue/听写代理验证与 n-best LM。
