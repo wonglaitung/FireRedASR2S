@@ -73,6 +73,30 @@ class AsrConfig:
 
 
 @dataclass
+class CorrectionConfig:
+    enabled: bool = False
+    base_url: str = ""
+    api_key: str = ""
+    model: str = ""
+    timeout_s: float = 2.0
+    max_chars: int = 500
+    temperature: float = 0.0
+    opencode_headers: bool = True
+    user_agent: str = "opencode/1.19.4"
+    client: str = "cli"
+    project: str = ""
+    extra_headers: str = ""
+    prompt: str = (
+        "你是三语（粤语/普通话/英文）语音转写校对器。只输出校对后的一句话，"
+        "不要解释、不要引号、不要 Markdown。规则："
+        "1) 仅删除明确填充词（嗯、呃、er、um、uh），"
+        "不要删除粤语助词（嘅、啦、啰、啩、喎、吧、呢）；"
+        "2) 仅修正明显识别错字和标点，保持原意、原语言与简繁体；"
+        "3) 不新增事实、不改写风格。"
+    )
+
+
+@dataclass
 class ServerConfig:
     host: str = "0.0.0.0"
     port: int = 8000
@@ -93,6 +117,7 @@ class AppConfig:
     audio: AudioConfig = field(default_factory=AudioConfig)
     vad: VadConfig = field(default_factory=VadConfig)
     asr: AsrConfig = field(default_factory=AsrConfig)
+    correction: CorrectionConfig = field(default_factory=CorrectionConfig)
     postprocess: PostprocessConfig = field(default_factory=PostprocessConfig)
     server: ServerConfig = field(default_factory=ServerConfig)
 
@@ -103,6 +128,7 @@ class AppConfig:
             audio=_build(AudioConfig, raw.get("audio")),
             vad=_build(VadConfig, raw.get("vad")),
             asr=_build(AsrConfig, raw.get("asr")),
+            correction=_build(CorrectionConfig, raw.get("correction")),
             postprocess=_build(PostprocessConfig, raw.get("postprocess")),
             server=_build(ServerConfig, raw.get("server")),
         )

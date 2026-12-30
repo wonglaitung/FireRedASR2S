@@ -756,17 +756,21 @@ class RecorderWindow(QMainWindow):
         text = event.get("text", "").strip()
         if not text:
             return
+        asr_text = str(event.get("asr_text", text)).strip() or text
+        corrected_text = text if text != asr_text else ""
         start_ms = int(event.get("start_ms", 0))
         end_ms = int(event.get("end_ms", start_ms))
         logger.info(
-            "event=asr_final session_id=%s start_ms=%s end_ms=%s chars=%s",
+            "event=asr_final session_id=%s start_ms=%s end_ms=%s "
+            "chars=%s corrected=%s",
             self._session_id,
             start_ms,
             end_ms,
             len(text),
+            bool(corrected_text),
         )
         try:
-            self._csv.write(start_ms, end_ms, text)
+            self._csv.write(start_ms, end_ms, asr_text, corrected_text)
         except OSError as exc:
             self.status.setText(f"CSV 写入失败：{exc}")
         self._segments.append(

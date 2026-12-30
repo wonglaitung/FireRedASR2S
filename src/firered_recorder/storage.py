@@ -79,7 +79,9 @@ class SessionArchive:
         if samples.size:
             self._audio.write(samples)
 
-    def write(self, start_ms: int, end_ms: int, asr_text: str) -> None:
+    def write(
+        self, start_ms: int, end_ms: int, asr_text: str, corrected_text: str = ""
+    ) -> None:
         if self._csv is None or self._csv_file is None:
             return
         self._csv.writerow(
@@ -87,7 +89,7 @@ class SessionArchive:
                 "start_ms": start_ms,
                 "end_ms": end_ms,
                 "asr_text": asr_text,
-                "corrected_text": "",
+                "corrected_text": corrected_text,
                 "review_status": "pending",
             }
         )

@@ -70,3 +70,57 @@ def test_asr_error_logs_stack_but_hides_detail_from_client(caplog) -> None:
     assert "event=asr_failed" in caplog.text
     assert "session_id=session-def" in caplog.text
     assert "RuntimeError" in caplog.text
+
+
+class _FakeCorrector:
+    def __init__(self, text: str = "今天下午三点开会。", ok: bool = True) -> None:
+        self.text = text
+        self.ok = ok
+
+    async def correct_async(self, text: str):
+        from firered_poc.correction import CorrectionResult
+
+        return CorrectionResult(
+            self.text if self.ok else text,
+            self.ok,
+            "ok" if self.ok else "timeout",
+            12,
+        )
+
+
+def test_final_keeps_asr_text_and_uses_corrected_text(caplog) -> None:
+    caplog.set_level(logging.INFO, logger="firered_poc.server")
+    state = _FakeState()
+    asyncio.run(
+        _send_segment(
+            state,
+            _FakeEngine(),
+            _FakePost(),
+            _segment(),
+            9,
+            _FakeCorrector(),
+        )
+    )
+    event = state.events[0]
+    assert event["type"] == "final"
+    assert event["asr_text"] == "你好。"
+    assert event["text"] == "今天下午三点开会。"
+    assert "event=correction" in caplog.text
+
+
+def test_correction_timeout_falls_back_to_asr_text(caplog) -> None:
+    caplog.set_level(logging.INFO, logger="firered_poc.server")
+    state = _FakeState()
+    asyncio.run(
+        _send_segment(
+            state,
+            _FakeEngine(),
+            _FakePost(),
+            _segment(),
+            10,
+            _FakeCorrector(ok=False),
+        )
+    )
+    event = state.events[0]
+    assert event["asr_text"] == "你好。"
+    assert event["text"] == "你好。"

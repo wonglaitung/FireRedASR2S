@@ -1,6 +1,6 @@
 # FireRedASR2S 后端 Docker 镜像
 
-> 版本：v1.17
+> 版本：v1.18
 > 目标：把后端依赖、配置和模型打包成镜像，服务器只需 `docker run` 即可提供 WebSocket API。
 > 录音器仍在 Windows/本机独立运行，通过 `ws://<宿主机IP>:8000/ws` 连接。
 
@@ -272,6 +272,39 @@ docker run -d --gpus all \
 - **先验证再导出**：lint、单测、3+1 连接、3 路压力测试通过后再 `docker save`。
 
 ---
+
+### 7.4 可选外部文本校正（opencode 兼容）
+
+默认关闭。通过环境变量开启后，后端对每句 `final` 额外调用一次外部大模型做文本校正：
+
+```bash
+docker run -d --gpus all \
+  -p 8000:8000 \
+  -e FIRERED_CORRECTION_ENABLED=1 \
+  -e FIRERED_CORRECTION_BASE_URL=https://your-gateway/v1 \
+  -e FIRERED_CORRECTION_API_KEY=your-key \
+  -e FIRERED_CORRECTION_MODEL=your-model \
+  firered-asr:gpu
+```
+
+环境变量（全部可选，除开启与 URL/模型）：
+
+| 变量 | 说明 |
+|---|---|
+| `FIRERED_CORRECTION_ENABLED` | `1/true/yes` 开启；默认关闭 |
+| `FIRERED_CORRECTION_BASE_URL` | OpenAI 兼容 `/v1` 地址，拼 `/chat/completions` |
+| `FIRERED_CORRECTION_API_KEY` | Bearer key；也接受 `OPENCODE_API_KEY` |
+| `FIRERED_CORRECTION_MODEL` | 模型 ID，例如 `opencode/claude-sonnet-5` |
+| `FIRERED_CORRECTION_TIMEOUT_S` | 超时秒数，默认 2.0 |
+| `FIRERED_CORRECTION_OPENCODE_HEADERS` | 默认 `1`，模拟 opencode 请求头；设 `0` 关闭 |
+| `FIRERED_CORRECTION_USER_AGENT` | 默认 `opencode/1.19.4` |
+| `FIRERED_CORRECTION_CLIENT` | 默认 `cli` |
+| `FIRERED_CORRECTION_PROJECT` | 可选 `x-opencode-project` |
+| `FIRERED_CORRECTION_EXTRA_HEADERS` | 额外请求头 JSON 对象 |
+
+- 请求头包含 `Authorization: Bearer`、`User-Agent`、`x-opencode-session-id`、`x-opencode-session`、`x-opencode-request`、`x-opencode-client`、`x-session-affinity`、`X-Session-Id`、`X-Title`。
+- 校正只写 `corrected_text`，`asr_text` 原样保留；超时或失败自动回退 `asr_text`，不阻塞录音。
+- 确定性闸门拒绝解释、Markdown、超长输出；日志只记录长度与原因，不记录正文和 key。
 
 ## 8. 验证
 

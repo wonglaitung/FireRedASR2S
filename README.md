@@ -18,7 +18,7 @@
 | 后端 Docker | GPU 镜像使用官方 AED + 本地模型/代码缓存；CPU 镜像保留 sherpa |
 | 数据与评测 | 5 套验证集；严格英文 P/R/F1 + 混合 CER |
 | 本地留存 | 录音器目录下 `sessions/<id>/`：`audio.flac` + `segments.csv` + `session.json` |
-| 质量门禁 | `ruff` PASS；`pytest` 82 passed |
+| 质量门禁 | `ruff` PASS；`pytest` 94 passed |
 
 当前是 POC/内部验证阶段，不是生产成品；真实个人听写和会议数据尚未采集。
 
@@ -43,7 +43,7 @@
 
 - 不做说话人分离（diarization）。
 - 不做会议摘要/待办。
-- 不做 LLM rerank、模型微调。
+- 不做本地 LLM 识别；可选外部文本校正（opencode 兼容请求）见 `docs/DOCKER.md`。
 - 热词等业务词表确定后再接入。
 
 ---
@@ -179,6 +179,19 @@ PYTHONPATH=src python3 -m firered_recorder \
 | `requirements-aed.txt` | 官方 AED 额外依赖 |
 | `requirements-recorder.txt` | 录音器依赖 |
 
+可选外部文本校正（默认关闭）：
+
+```bash
+FIRERED_CORRECTION_ENABLED=1 \
+FIRERED_CORRECTION_BASE_URL=https://your-gateway/v1 \
+FIRERED_CORRECTION_API_KEY=your-key \
+FIRERED_CORRECTION_MODEL=your-model
+```
+
+- 请求模拟 opencode 调用（`/chat/completions` + `Authorization: Bearer` + `x-opencode-*` 头），可用 `FIRERED_CORRECTION_OPENCODE_HEADERS=0` 关闭。
+- 每句最多等待 `FIRERED_CORRECTION_TIMEOUT_S`（默认 2s），失败回退 `asr_text`，不阻塞录音。
+- `segments.csv` 保留 `asr_text`，校正结果写入 `corrected_text`。
+
 常用配置：
 
 ```yaml
@@ -282,7 +295,7 @@ FireRedASR2S/
 - 句级非流式，文字按句出现；不做 `partial`。
 - 会议全文不做说话人区分、摘要或待办。
 - 真实个人听写和会议数据尚未采集。
-- 热词按业务词表后接入；LLM/微调当前不做。
+- 热词按业务词表后接入；不做本地 LLM 识别与微调。
 - GPU Docker 镜像包含 4.7GB 官方权重，体积较大；可换更瘦的 CUDA 基础镜像。
 - GPU Docker 3 连接 8.78s 混说实测约 5.4s；建议 `--cpus=4 --memory=16g --shm-size=2g`。
 - 跨公网需 WSS、反向代理与鉴权；当前面向可信局域网。

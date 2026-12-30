@@ -33,17 +33,18 @@ Last updated: 2026-12-20
 - 简单 OOV 词表纠错收益有限：F1 90.3% → 90.8%。
 
 ## 已完成
+- 可选外部文本校正：opencode 兼容请求（`x-opencode-*` 头），URL/key/model 环境变量注入，超时回退，保留 `asr_text`/`corrected_text`。
 - 视频文案截图素材：`assets/video/recorder-main.png`、`assets/video/recorder-mixed-crop.png`、`assets/video/recorder-subtitle.png`。
 - `docs/VIDEO_SCRIPT.md` v1.1：十分钟视频文案；现场演示改为静态截图，新增截图规范与素材清单。
 - 编码规约已从 `/data/smart-hub/docs/convention/` 复制到 `docs/convention/`；`AGENTS.md` 与 `docs/README.md` 已建立引用。
 - `README.md` v3.24：按当前状态重写：官方 AED、GPU Docker、最多 3 个 WS 连接、单 worker/3 段队列、听写/字幕双模式、FLAC/CSV、文本后处理、统一日志字段、空闲连接、显存上限、cache 释放、10s 硬切与压力脚本；文首增加带星标的 GitHub Star 呼吁。
 - `docs/README.md` v1.3：文档索引与推荐阅读顺序，新增视频文案。
-- `docs/ARCHITECTURE.md` v1.8：三语（粤/普/英 + 混说）、精度优先方案、3 连接、单 worker/3 段队列边界、日志可观测性。
+- `docs/ARCHITECTURE.md` v1.10：三语（粤/普/英 + 混说）、精度优先方案、3 连接、单 worker/3 段队列边界、日志可观测性。
 - `docs/POC.md` v3.12：AED-only POC、官方 AED 对照、端到端、MCE/WSYue/听写代理验证与 n-best LM。
 - `docs/EVOLUTION.md` v1.3：从第一版 POC 到当前阶段的完整技术演化、生产化经验与背压复盘。
 - `docs/DATA.md` v1.0：个人听写/会议全文的采集、标注、划分与校验规范。
 - `docs/RECORDER.md` v2.14：灵枢-录音器 UI、听写/字幕双模式、停止保留窗口、每场 FLAC/CSV、人工校对与 JSONL 导出、3 连接/3 段队列提示、客户端经验与日志字段。
-- `docs/DOCKER.md` v1.17：AED-only 镜像、端口、模型挂载、3 连接上限、3 段队列、压力测试、运行经验与日志格式。
+- `docs/DOCKER.md` v1.18：AED-only 镜像、端口、模型挂载、3 连接上限、3 段队列、压力测试、运行经验与日志格式。
 - **删除 CTC**：`configs/app_ctc.yaml`、`scripts/compare_backends.py`、sherpa CTC 分支、CTC 下载逻辑均移除。
 - 验证集：
   - `eval/yue/`：words.hk，CC BY 4.0，20 条纯粤语。
@@ -55,7 +56,7 @@ Last updated: 2026-12-20
 - 录音器：`src/firered_recorder/`（PyQt6 + QtMultimedia + WebSocket）。
 - 打包：`scripts/build_recorder.py`、`.github/workflows/build-recorder.yml`；Windows exe 已产出。
 - Docker：`Dockerfile`（AED-only）、`Dockerfile.local`（只复制 AED/Silero/标点）、`scripts/build_docker_local.sh`。
-- 质量门禁：`ruff check .` PASS；`pytest` 82 passed。
+- 质量门禁：`ruff check .` PASS；`pytest` 94 passed。
 - 报告：`/tmp/opencode/reports/`。
 
 ## 待办
@@ -87,6 +88,7 @@ Last updated: 2026-12-20
 - [ ] 工程化：server 重试/超时、并发压测、生产部署。
 
 ## 经验教训
+- 外部模型网关可能只认特定客户端：通过环境变量配置 URL/key，请求头模拟 opencode 调用，同时保留确定性闸门与回退。
 - 日志不齐/格式不统一会直接拖慢定位：统一 `event= key=value`、ISO 时间、`session_id`、段 ID、耗时和异常类型；错误堆栈只进日志，不把正文/PII 写入日志。
 - 单测通过 != 真实前端通过：CPU sherpa/短音频/无长连接的测试覆盖不到 GPU AED、长段和 Qt 生命周期。
 - 显存看峰值与缓存，不是权重：BF16 权重 2.2GB，8.78s 峰值约 11.3GB，18.9s 长段曾 OOM；先做 10s 硬切和 cache 释放，再谈量化。
@@ -105,4 +107,4 @@ Last updated: 2026-12-20
 - 录音器包只含客户端，不含后端与模型；当前版本 v0.14.0。
 - 当前容器无真实麦克风；录音器麦克风链路仅做设备枚举/格式转换/offscreen GUI 验证。
 - 未做代码签名；Windows SmartScreen 可能拦截。
-- 本仓库当前 pytest 为 82 passed（含严格评测、LM、官方 AED/Docker、数据校验、录音器 FLAC/CSV/字幕/日志、文本后处理、空闲连接、3 连接上限、显存上限、cache 释放、长时 WS 压力脚本与前端异常回归）。
+- 本仓库当前 pytest 为 94 passed（含严格评测、LM、官方 AED/Docker、数据校验、录音器 FLAC/CSV/字幕/日志、文本后处理、空闲连接、3 连接上限、显存上限、cache 释放、长时 WS 压力脚本与前端异常回归）。

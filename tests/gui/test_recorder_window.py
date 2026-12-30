@@ -171,3 +171,28 @@ def test_queue_full_keeps_specific_message(app) -> None:
         assert window.record_btn.isEnabled()
     finally:
         window.close()
+
+
+def test_append_final_separates_asr_and_corrected_text(app, tmp_path) -> None:
+    window = RecorderWindow(RecorderConfig())
+    window._csv = SessionArchive(tmp_path)
+    window._csv.start()
+    try:
+        window._append_final(
+            {
+                "type": "final",
+                "text": "今天下午三点开会。",
+                "asr_text": "嗯，今天下午三点开会。",
+                "start_ms": 0,
+                "end_ms": 1000,
+            }
+        )
+        window._csv.close()
+        with (window._csv.csv_path).open(encoding="utf-8-sig", newline="") as handle:
+            import csv
+
+            row = list(csv.DictReader(handle))[0]
+        assert row["asr_text"] == "嗯，今天下午三点开会。"
+        assert row["corrected_text"] == "今天下午三点开会。"
+    finally:
+        window.close()

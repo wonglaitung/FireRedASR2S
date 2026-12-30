@@ -37,3 +37,12 @@ asr:
   decoder: models/sherpa-onnx-fire-red-asr2-zh_en-int8-2026-02-26/decoder.int8.onnx
   num_threads: 2
   provider: cpu
+
+correction:
+  enabled: false           # 也可设 FIRERED_CORRECTION_ENABLED=1 开启
+  base_url: ""             # OpenAI 兼容 /v1，例如 http://127.0.0.1:11434/v1
+  api_key: ""              # 优先用 FIRERED_CORRECTION_API_KEY 环境变量，不入库
+  model: ""
+  timeout_s: 2.0
+  max_chars: 500
+  temperature: 0.0

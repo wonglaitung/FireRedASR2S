@@ -55,3 +55,13 @@ def test_session_archive_creates_a_new_folder(tmp_path: Path) -> None:
 def test_default_session_dir_can_be_overridden(tmp_path: Path, monkeypatch) -> None:
     monkeypatch.setenv("FIRERED_RECORDER_DATA_DIR", str(tmp_path))
     assert default_session_dir() == tmp_path
+
+
+def test_session_archive_persists_corrected_text(tmp_path: Path) -> None:
+    archive = SessionArchive(tmp_path)
+    session_dir = archive.start()
+    archive.write(0, 1000, "嗯，今天下午三点开会。", "今天下午三点开会。")
+    archive.close()
+    row = read_csv(session_dir / "segments.csv")[0]
+    assert row["asr_text"] == "嗯，今天下午三点开会。"
+    assert row["corrected_text"] == "今天下午三点开会。"

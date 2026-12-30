@@ -16,6 +16,7 @@ from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 
 from .asr import ASRAdapter, build_asr
 from .config import AppConfig
+from .correction import TextCorrector, build_corrector
 from .postprocess import Postprocessor
 from .segmenter import Segment
 from .session import Session, build_session
@@ -142,6 +143,7 @@ async def _send_segment(
     post: Postprocessor,
     segment: Segment,
     segment_id: int,
+    corrector: TextCorrector | None = None,
 ) -> None:
     session_id = state.session_id
     started = time.monotonic()
@@ -175,6 +177,22 @@ async def _send_segment(
         )
         return
     text = post.process(result.text)
+    asr_text = text
+    if corrector is not None and text:
+        corrected = await corrector.correct_async(text)
+        if corrected.ok and corrected.text:
+            text = corrected.text
+        logger.info(
+            "event=correction session_id=%s segment_id=%s ok=%s reason=%s "
+            "orig_chars=%s out_chars=%s elapsed_ms=%s",
+            session_id,
+            segment_id,
+            corrected.ok,
+            corrected.reason,
+            len(asr_text),
+            len(text),
+            corrected.elapsed_ms,
+        )
     elapsed_ms = int((time.monotonic() - started) * 1000)
     if not text:
         logger.info(
@@ -199,6 +217,7 @@ async def _send_segment(
             "type": "final",
             "segment_id": segment_id,
             "text": text,
+            "asr_text": asr_text,
             "start_ms": segment.start_ms,
             "end_ms": segment.end_ms,
         }
@@ -209,6 +228,7 @@ async def _asr_worker(
     queue: asyncio.Queue[_Job],
     engine: ASRAdapter,
     post: Postprocessor,
+    corrector: TextCorrector | None = None,
 ) -> None:
     while True:
         job = await queue.get()
@@ -227,7 +247,9 @@ async def _asr_worker(
                     job.segment_id,
                 )
                 continue
-            await _send_segment(job.state, engine, post, job.segment, job.segment_id)
+            await _send_segment(
+                job.state, engine, post, job.segment, job.segment_id, corrector
+            )
         except Exception:
             logger.exception(
                 "event=asr_worker_failed session_id=%s segment_id=%s",
@@ -302,6 +324,13 @@ def create_app(config_path: str = "configs/app.yaml") -> FastAPI:
     cfg = AppConfig.load(config_path)
     engine = build_asr(cfg.asr)
     post = Postprocessor(cfg.postprocess)
+    corrector = build_corrector(cfg.correction)
+    if corrector is not None:
+        logger.info(
+            "event=correction_enabled model=%s timeout_s=%s",
+            corrector.cfg.model,
+            corrector.cfg.timeout_s,
+        )
     active = {"connections": 0}
     max_connections = int(cfg.server.max_ws_connections)
     idle_timeout = float(cfg.server.websocket_idle_timeout_s)
@@ -323,7 +352,9 @@ def create_app(config_path: str = "configs/app.yaml") -> FastAPI:
     @asynccontextmanager
     async def lifespan(_app: FastAPI):
         log_task = asyncio.create_task(_log_connections())
-        worker_task = asyncio.create_task(_asr_worker(job_queue, engine, post))
+        worker_task = asyncio.create_task(
+            _asr_worker(job_queue, engine, post, corrector)
+        )
         try:
             yield
         finally:
