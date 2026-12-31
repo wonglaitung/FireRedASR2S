@@ -41,7 +41,7 @@ def _split_line(line: RefinedLine) -> list[RefinedLine]:
 
 def refine_segments(
     segments: list[dict],
-    merge_gap_ms: int = 1200,
+    merge_gap_ms: int = 1800,
     max_merge_ms: int = 20000,
 ) -> list[RefinedLine]:
     """Merge fragments with short pauses, then split at sentence punctuation.
@@ -62,7 +62,6 @@ def refine_segments(
             gap = start - previous.end_ms
             if (
                 gap <= merge_gap_ms
-                and not previous.text.endswith(_TERMINAL)
                 and end - previous.start_ms <= max_merge_ms
             ):
                 previous.text = _join_text(previous.text, current.text)

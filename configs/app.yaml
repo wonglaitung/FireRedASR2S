@@ -19,10 +19,10 @@ vad:
   silero_window_size: 512
   pre_roll_ms: 500
   post_roll_ms: 500
-  max_end_silence_ms: 550
+  max_end_silence_ms: 900
   min_speech_ms: 250
   hard_max_segment_ms: 10000
-  merge_gap_ms: 1200
+  merge_gap_ms: 1800
 
 postprocess:
   punctuation: true

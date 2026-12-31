@@ -33,6 +33,7 @@ Last updated: 2026-12-20
 - 简单 OOV 词表纠错收益有限：F1 90.3% → 90.8%。
 
 ## 已完成
+- 减少短语碎片：端点 `max_end_silence_ms` 550→900，显示合并 `merge_gap_ms` 1200→1800，标点不再阻断合并。
 - 录音器记住最后一次后端地址（QSettings）；命令行 `--url` 覆盖并保存。
 - 前端展示校正状态：后端 `ready` 返回 `correction_enabled`/`correction_model`，转写区头部标签实时显示。
 - 校正可观测性：`/health` 暴露 `correction_enabled`/`correction_model`；HTTP 错误记录 `http_status` 与 `detail`（如 OpenCode 402 余额不足）。
@@ -59,7 +60,7 @@ Last updated: 2026-12-20
 - 录音器：`src/firered_recorder/`（PyQt6 + QtMultimedia + WebSocket）。
 - 打包：`scripts/build_recorder.py`、`.github/workflows/build-recorder.yml`；Windows exe 已产出。
 - Docker：`Dockerfile`（AED-only）、`Dockerfile.local`（只复制 AED/Silero/标点）、`scripts/build_docker_local.sh`。
-- 质量门禁：`ruff check .` PASS；`pytest` 99 passed。
+- 质量门禁：`ruff check .` PASS；`pytest` 101 passed。
 - 报告：`/tmp/opencode/reports/`。
 
 ## 待办
@@ -113,4 +114,4 @@ Last updated: 2026-12-20
 - 录音器包只含客户端，不含后端与模型；当前版本 v0.16.0。
 - 当前容器无真实麦克风；录音器麦克风链路仅做设备枚举/格式转换/offscreen GUI 验证。
 - 未做代码签名；Windows SmartScreen 可能拦截。
-- 本仓库当前 pytest 为 99 passed（含严格评测、LM、官方 AED/Docker、数据校验、录音器 FLAC/CSV/字幕/日志、文本后处理、空闲连接、3 连接上限、显存上限、cache 释放、长时 WS 压力脚本与前端异常回归）。
+- 本仓库当前 pytest 为 101 passed（含严格评测、LM、官方 AED/Docker、数据校验、录音器 FLAC/CSV/字幕/日志、文本后处理、空闲连接、3 连接上限、显存上限、cache 释放、长时 WS 压力脚本与前端异常回归）。
