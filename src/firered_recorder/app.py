@@ -432,6 +432,10 @@ class RecorderWindow(QMainWindow):
         self.csv_label.setObjectName("hint")
         self.csv_label.setToolTip("每收到一条 final 会立即写入本地 CSV")
         transcript_header.addWidget(self.csv_label)
+        self.correction_label = QLabel("校正：—")
+        self.correction_label.setObjectName("hint")
+        self.correction_label.setToolTip("后端 ready 返回的外部文本校正状态")
+        transcript_header.addWidget(self.correction_label)
         transcript_layout.addLayout(transcript_header)
 
         self.storage_label = QLabel(f"保存位置：{default_session_dir()}")
@@ -562,6 +566,7 @@ class RecorderWindow(QMainWindow):
         self._audio_frames = 0
         self._status_override = None
         self._session_id = "-"
+        self.correction_label.setText("校正：—")
         self.transcript.clear()
         self.subtitle.set_lines([])
         self._active_cfg = cfg
@@ -720,6 +725,7 @@ class RecorderWindow(QMainWindow):
     def _on_event(self, event: dict) -> None:
         kind = event.get("type")
         if kind == "ready":
+            self._on_server_ready(event)
             self._start_mic()
         elif kind == "final":
             self._append_final(event)
@@ -751,6 +757,17 @@ class RecorderWindow(QMainWindow):
             self.stop_recording()
         elif kind == "stopped":
             self.status.setText("已停止")
+
+    def _on_server_ready(self, event: dict) -> None:
+        enabled = bool(event.get("correction_enabled", False))
+        model = str(event.get("correction_model", "")).strip()
+        if enabled:
+            suffix = f" · {model}" if model else ""
+            self.correction_label.setText(f"校正：开启{suffix}")
+            self.correction_label.setToolTip("外部大模型校正已开启，结果写入 corrected_text")
+        else:
+            self.correction_label.setText("校正：关闭")
+            self.correction_label.setToolTip("后端未开启外部文本校正，仅使用原始 ASR 文本")
 
     def _append_final(self, event: dict) -> None:
         text = event.get("text", "").strip()

@@ -488,7 +488,14 @@ def create_app(config_path: str = "configs/app.yaml") -> FastAPI:
                             payload.get("lang", ""),
                         )
                         if not await state.send_json(
-                            {"type": "ready", "session_id": session_id}
+                            {
+                                "type": "ready",
+                                "session_id": session_id,
+                                "correction_enabled": corrector is not None,
+                                "correction_model": (
+                                    corrector.cfg.model if corrector else ""
+                                ),
+                            }
                         ):
                             close_reason = "ready_send_failed"
                             break

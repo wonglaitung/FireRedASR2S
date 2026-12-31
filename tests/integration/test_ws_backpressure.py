@@ -81,3 +81,12 @@ def test_queue_full_rejects_fourth_segment(
         with pytest.raises(WebSocketDisconnect) as exc:
             ws.receive_json()
         assert exc.value.code == 1013
+
+
+def test_ready_exposes_correction_state(client: TestClient) -> None:
+    with client.websocket_connect("/ws") as ws:
+        ws.send_json({"type": "start"})
+        event = ws.receive_json()
+        assert event["type"] == "ready"
+        assert event["correction_enabled"] is False
+        assert event["correction_model"] == ""

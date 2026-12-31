@@ -196,3 +196,26 @@ def test_append_final_separates_asr_and_corrected_text(app, tmp_path) -> None:
         assert row["corrected_text"] == "今天下午三点开会。"
     finally:
         window.close()
+
+
+def test_correction_label_reflects_ready_event(app) -> None:
+    window = RecorderWindow(RecorderConfig())
+    try:
+        assert window.correction_label.text() == "校正：—"
+        window._on_event(
+            {
+                "type": "ready",
+                "session_id": "abc",
+                "correction_enabled": True,
+                "correction_model": "opencode/test",
+            }
+        )
+        app.processEvents()
+        assert "开启" in window.correction_label.text()
+        assert "opencode/test" in window.correction_label.text()
+
+        window._on_event({"type": "ready", "correction_enabled": False})
+        app.processEvents()
+        assert window.correction_label.text() == "校正：关闭"
+    finally:
+        window.close()
