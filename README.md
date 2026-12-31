@@ -2,7 +2,7 @@
 
 # FireRedASR2S
 
-> 版本：v3.26
+> 版本：v3.27
 > 精度优先的粤语 / 普通话 / 英文句级语音转写系统，附桌面录音器与 Docker 后端。
 
 ---
@@ -184,9 +184,10 @@ PYTHONPATH=src python3 -m firered_recorder \
 
 ```bash
 FIRERED_CORRECTION_ENABLED=1 \
-FIRERED_CORRECTION_BASE_URL=https://your-gateway/v1 \
-FIRERED_CORRECTION_API_KEY=your-key \
-FIRERED_CORRECTION_MODEL=your-model
+FIRERED_CORRECTION_BASE_URL=https://opencode.ai/inference/go/openai/v1 \
+FIRERED_CORRECTION_API_KEY=your-token \
+FIRERED_CORRECTION_MODEL=glm-5.3-flash \
+FIRERED_CORRECTION_EXTRA_HEADERS='{"x-opencode-org-id":"wrk_xxx"}'
 ```
 
 - 请求模拟 opencode 调用（`/chat/completions` + `Authorization: Bearer` + `x-opencode-*` 头），可用 `FIRERED_CORRECTION_OPENCODE_HEADERS=0` 关闭。

@@ -1,6 +1,6 @@
 # FireRedASR2S 后端 Docker 镜像
 
-> 版本：v1.21
+> 版本：v1.22
 > 目标：把后端依赖、配置和模型打包成镜像，服务器只需 `docker run` 即可提供 WebSocket API。
 > 录音器仍在 Windows/本机独立运行，通过 `ws://<宿主机IP>:8000/ws` 连接。
 
@@ -322,7 +322,26 @@ docker logs firered-asr-gpu 2>&1 | grep 'event=correction'
 - `reason=http_402` 或 `event=correction_http_error http_status=...`：上游拒绝，查看 `detail`（例如 OpenCode 余额不足时必须换 Go 模型或充值）。
 - `reason=timeout` / `error`：超时或网络失败，已回退 `asr_text`。
 
-注意：`opencode.ai/inference/openai/v1` 的部分模型按余额计费，余额为空会返回 402；需用 OpenCode Go 模型或充值。
+### OpenCode Go 订阅配置（推荐）
+
+Go 订阅必须走 Go 网关，且带 `x-opencode-session` 和 `x-opencode-org-id` 头：
+
+```bash
+docker run -d --gpus all \
+  -p 8000:8000 \
+  -e FIRERED_CORRECTION_ENABLED=1 \
+  -e FIRERED_CORRECTION_BASE_URL=https://opencode.ai/inference/go/openai/v1 \
+  -e FIRERED_CORRECTION_API_KEY=your-token \
+  -e FIRERED_CORRECTION_MODEL=glm-5.3-flash \
+  -e FIRERED_CORRECTION_TIMEOUT_S=6 \
+  -e FIRERED_CORRECTION_EXTRA_HEADERS='{"x-opencode-org-id":"wrk_xxx"}' \
+  firered-asr:gpu
+```
+
+- `x-opencode-session` / `x-opencode-session-id` 由后端自动生成；`x-opencode-org-id` 用 `FIRERED_CORRECTION_EXTRA_HEADERS` 传入。
+- `wrk_xxx` 可从 `https://opencode.ai/console/api/config` 的 `x-opencode-org-id` 获取。
+- 模型推荐 **`glm-5.3-flash`**：不推理、约 2s、校对干净；不建议用带长推理的模型（如 `deepseek-v4.1-flash` 需 ~4s、`hy4-flash` 可达 16s）。
+- 若误用余额网关 `.../inference/openai/v1`，会返回 **402**；Go 网关缺 session 头会返回 **400 MissingSessionID**。
 
 ## 8. 验证
 

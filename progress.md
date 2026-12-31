@@ -93,6 +93,7 @@ Last updated: 2026-12-20
 - [ ] 工程化：server 重试/超时、并发压测、生产部署。
 
 ## 经验教训
+- OpenCode Go 订阅必须走 `/inference/go/openai/v1` 并带 `x-opencode-org-id`，否则打到余额网关返回 402；文本校对用不推理的 `glm-5.3-flash`。
 - 外部模型网关可能只认特定客户端：通过环境变量配置 URL/key，请求头模拟 opencode 调用，同时保留确定性闸门与回退。
 - 日志不齐/格式不统一会直接拖慢定位：统一 `event= key=value`、ISO 时间、`session_id`、段 ID、耗时和异常类型；错误堆栈只进日志，不把正文/PII 写入日志。
 - 单测通过 != 真实前端通过：CPU sherpa/短音频/无长连接的测试覆盖不到 GPU AED、长段和 Qt 生命周期。
