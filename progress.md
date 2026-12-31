@@ -6,7 +6,7 @@ Last updated: 2026-12-20
 - 正式方案 v1.3：默认 FireRedASR2-AED；LLM 仅作为后续精度升级路径，当前不接入。
 - **单引擎 AED**：已删除 CTC（配置、下载、Adapter 分支、对比脚本、文档），避免误用；不引入 FunASR。
 - **POC MVP 已跑通**：WAV + WebSocket 两条链路，真实 FireRedASR2-AED。
-- **桌面录音器已实现并打包**：PyQt6 + WebSocket 客户端；v0.15.0 待构建（v0.14.0 已产出）。
+- **桌面录音器已实现并打包**：PyQt6 + WebSocket 客户端；v0.15.0 已由 GitHub Actions 产出。
 - **验证集已准备**：`eval/yue/` 20 条粤语、`eval/en/` 20 条英文、`eval/yue_en/` 100 条 MCE、`eval/yue_en_spont/` 153 条 WSYue 自發、`eval/yue_en_dictation/` 100 条 SwitchLingua 听写代理。
 - **GPU Docker 已构建**：`firered-asr:gpu`，官方 AED + 本地缓存；最多 3 个 WS 连接；镜像 tar 已导出。
 - **官方 AED PyTorch Adapter 已接入**：BF16 + beam10，验证集整体优于 sherpa int8。
@@ -79,7 +79,8 @@ Last updated: 2026-12-20
 - [x] GitHub Actions `build-recorder` 构建 v0.12.0 成功（run 46426117154，artifact 约 104MB）。
 - [x] GitHub Actions `build-recorder` 构建 v0.13.0 成功（run 46436662629，artifact 约 104MB；日志可追踪版本）。
 - [x] GitHub Actions `build-recorder` 构建 v0.14.0 成功（run 46994305873，artifact 约 104MB；含 3 段队列与协议错误处理）。
-- [x] Docker GPU 镜像重新导出（含统一日志、3 段队列、协议校验与 opencode 兼容外部文本校正）：`dist/firered-asr-gpu.tar.gz`，sha256 `5958ec169f674b38f607611a70baf20f07384cd8b762f213cd9c0eb6d588a7da`。
+- [x] GitHub Actions `build-recorder` 构建 v0.15.0 成功（run 52901341302，artifact 约 104MB；含校正状态展示与 HTTP 错误详情）。
+- [x] Docker GPU 镜像重新导出（含统一日志、3 段队列、协议校验与 opencode 兼容外部文本校正）：`dist/firered-asr-gpu.tar.gz`，sha256 `547c75aa320c5b142751359106c38fb5b8ee55526b4d24a03a09fabf970a3c50`。
 - [x] 后端每 30s 打印 `[connections] active=N`；`/health` 返回 `active_connections`。
 - [ ] 采集个人听写 pilot 100–200 条，并用单句 harness 跑基线。
 - [ ] 采集会议 pilot 3 场，并用全文/切分 harness 跑基线。
@@ -106,7 +107,7 @@ Last updated: 2026-12-20
 - `eval/en` 是 native English，不是香港口音英文。
 - AED CPU 推理较慢；官方 beam/LM 需要 GPU 更合适。
 - 当前 3 连接上限是连接数，不是推理并行度；推理仍串行。
-- 录音器包只含客户端，不含后端与模型；当前源码 v0.15.0。
+- 录音器包只含客户端，不含后端与模型；当前版本 v0.15.0。
 - 当前容器无真实麦克风；录音器麦克风链路仅做设备枚举/格式转换/offscreen GUI 验证。
 - 未做代码签名；Windows SmartScreen 可能拦截。
 - 本仓库当前 pytest 为 97 passed（含严格评测、LM、官方 AED/Docker、数据校验、录音器 FLAC/CSV/字幕/日志、文本后处理、空闲连接、3 连接上限、显存上限、cache 释放、长时 WS 压力脚本与前端异常回归）。
