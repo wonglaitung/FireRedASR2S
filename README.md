@@ -18,7 +18,7 @@
 | 后端 Docker | GPU 镜像使用官方 AED + 本地模型/代码缓存；CPU 镜像保留 sherpa |
 | 数据与评测 | 5 套验证集；严格英文 P/R/F1 + 混合 CER |
 | 本地留存 | 录音器目录下 `sessions/<id>/`：`audio.flac` + `segments.csv` + `session.json` |
-| 质量门禁 | `ruff` PASS；`pytest` 94 passed |
+| 质量门禁 | `ruff` PASS；`pytest` 95 passed |
 
 当前是 POC/内部验证阶段，不是生产成品；真实个人听写和会议数据尚未采集。
 

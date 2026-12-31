@@ -130,6 +130,25 @@ class TextCorrector:
             return CorrectionResult(
                 cleaned, True, "ok", int((time.monotonic() - started) * 1000)
             )
+        except urllib.error.HTTPError as exc:
+            detail = ""
+            try:
+                body = json.loads(exc.read().decode("utf-8"))
+                detail = str((body.get("error") or {}).get("message") or "")[:200]
+            except Exception:
+                pass
+            logger.warning(
+                "event=correction_http_error http_status=%s detail=%s elapsed_ms=%s",
+                exc.code,
+                detail,
+                int((time.monotonic() - started) * 1000),
+            )
+            return CorrectionResult(
+                text,
+                False,
+                f"http_{exc.code}",
+                int((time.monotonic() - started) * 1000),
+            )
         except (urllib.error.URLError, TimeoutError, ValueError, KeyError, OSError) as exc:
             logger.warning(
                 "event=correction_failed error_type=%s elapsed_ms=%s",

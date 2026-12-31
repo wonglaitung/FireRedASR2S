@@ -144,3 +144,30 @@ def test_opencode_headers_can_be_disabled(server: str) -> None:
     headers = {k.lower(): v for k, v in _Handler.headers[0].items()}
     assert "x-opencode-session-id" not in headers
     assert headers["user-agent"] != "opencode/1.19.4"
+
+
+def test_http_error_reports_status(caplog) -> None:
+    import logging
+    from io import BytesIO
+    from urllib.error import HTTPError
+
+    caplog.set_level(logging.WARNING, logger="firered_poc.correction")
+    corrector = TextCorrector(_cfg("http://127.0.0.1:1/v1"))
+    err = HTTPError(
+        "http://127.0.0.1:1/v1/chat/completions",
+        402,
+        "Payment Required",
+        {},
+        BytesIO(b'{"error":{"message":"balance empty"}}'),
+    )
+    original_calls = corrector._request_once
+    corrector._request_once = lambda text: (_ for _ in ()).throw(err)  # type: ignore[method-assign]
+    try:
+        result = corrector.correct("嗯，开会。")
+    finally:
+        corrector._request_once = original_calls  # type: ignore[method-assign]
+    assert not result.ok
+    assert result.reason == "http_402"
+    assert result.text == "嗯，开会。"
+    assert "event=correction_http_error http_status=402" in caplog.text
+    assert "balance empty" in caplog.text

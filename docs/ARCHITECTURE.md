@@ -342,7 +342,7 @@ Adapter 约定：输入为单句完整 PCM；输出已含原始文本；后处�
 - **显存**：BF16 权重约 2.2GB，但 8.78s 推理峰值约 11.3GB；每次推理后释放 CUDA cache，空闲约 3.4GB。
 - **错误契约**：容量不足先发 `error`/`SERVER_BUSY`，再关连接；客户端同时识别事件和 1013，避免只看到 transport error。
 - **空闲连接**：120s 无消息关闭；录音期间 20ms 音频帧会持续续期。
-- **可选文本校正**：外部大模型以 opencode 兼容请求调用，仅写 `corrected_text`，保留 `asr_text`；确定性闸门 + 超时回退，不改变 ASR 主链路。
+- **可选文本校正**：外部大模型以 opencode 兼容请求调用，仅写 `corrected_text`，保留 `asr_text`；确定性闸门 + 超时回退，不改变 ASR 主链路；`/health` 暴露 `correction_enabled` 与 `correction_model`，HTTP 错误记录状态码与原因。
 - **可观测性**：日志统一 `event= key=value`，带 ISO 时间、`session_id`、`segment_id`、耗时和错误类型；前端复用后端 `session_id`，便于跨进程对齐；不记录转写正文和 PII。
 
 ---

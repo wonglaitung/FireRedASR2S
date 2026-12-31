@@ -1,6 +1,6 @@
 # FireRedASR2S 后端 Docker 镜像
 
-> 版本：v1.18
+> 版本：v1.19
 > 目标：把后端依赖、配置和模型打包成镜像，服务器只需 `docker run` 即可提供 WebSocket API。
 > 录音器仍在 Windows/本机独立运行，通过 `ws://<宿主机IP>:8000/ws` 连接。
 
@@ -305,6 +305,24 @@ docker run -d --gpus all \
 - 请求头包含 `Authorization: Bearer`、`User-Agent`、`x-opencode-session-id`、`x-opencode-session`、`x-opencode-request`、`x-opencode-client`、`x-session-affinity`、`X-Session-Id`、`X-Title`。
 - 校正只写 `corrected_text`，`asr_text` 原样保留；超时或失败自动回退 `asr_text`，不阻塞录音。
 - 确定性闸门拒绝解释、Markdown、超长输出；日志只记录长度与原因，不记录正文和 key。
+
+如何确认校正是否生效：
+
+```bash
+curl http://127.0.0.1:8000/health
+```
+
+返回 `correction_enabled: true` 和 `correction_model` 表示已开启。再看日志：
+
+```bash
+docker logs firered-asr-gpu 2>&1 | grep 'event=correction'
+```
+
+- `ok=True reason=ok`：校正成功，`corrected_text` 有值。
+- `reason=http_402` 或 `event=correction_http_error http_status=...`：上游拒绝，查看 `detail`（例如 OpenCode 余额不足时必须换 Go 模型或充值）。
+- `reason=timeout` / `error`：超时或网络失败，已回退 `asr_text`。
+
+注意：`opencode.ai/inference/openai/v1` 的部分模型按余额计费，余额为空会返回 402；需用 OpenCode Go 模型或充值。
 
 ## 8. 验证
 

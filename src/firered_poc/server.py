@@ -327,9 +327,10 @@ def create_app(config_path: str = "configs/app.yaml") -> FastAPI:
     corrector = build_corrector(cfg.correction)
     if corrector is not None:
         logger.info(
-            "event=correction_enabled model=%s timeout_s=%s",
+            "event=correction_enabled model=%s timeout_s=%s opencode_headers=%s",
             corrector.cfg.model,
             corrector.cfg.timeout_s,
+            corrector.cfg.opencode_headers,
         )
     active = {"connections": 0}
     max_connections = int(cfg.server.max_ws_connections)
@@ -373,6 +374,8 @@ def create_app(config_path: str = "configs/app.yaml") -> FastAPI:
             "active_connections": active["connections"],
             "max_connections": max_connections,
             "queued_segments": job_queue.qsize(),
+            "correction_enabled": corrector is not None,
+            "correction_model": corrector.cfg.model if corrector else "",
         }
 
     @app.websocket("/ws")
