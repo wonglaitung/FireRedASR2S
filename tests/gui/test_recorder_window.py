@@ -219,3 +219,14 @@ def test_correction_label_reflects_ready_event(app) -> None:
         assert window.correction_label.text() == "校正：关闭"
     finally:
         window.close()
+
+
+def test_url_persisted_on_start(app, monkeypatch) -> None:
+    saved: list[str] = []
+    from firered_recorder import app as app_mod
+
+    monkeypatch.setattr(app_mod, "save_last_url", saved.append)
+    window = RecorderWindow(RecorderConfig())
+    window.url.setText("ws://192.168.1.20:8000/ws")
+    window._save_url()
+    assert saved == ["ws://192.168.1.20:8000/ws"]

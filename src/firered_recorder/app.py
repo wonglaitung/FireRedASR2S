@@ -29,6 +29,7 @@ from PyQt6.QtWidgets import (
 from .audio import PcmFramer, convert_capture, level_percent
 from .client import AsrStreamClient, RecorderConfig
 from .logging_setup import current_log_path
+from .prefs import save_last_url
 from .storage import SessionArchive, default_session_dir
 from .textseg import refine_segments
 
@@ -359,6 +360,7 @@ class RecorderWindow(QMainWindow):
         form.setVerticalSpacing(10)
         self.url = QLineEdit(cfg.url)
         self.url.setMinimumWidth(300)
+        self.url.editingFinished.connect(self._save_url)
         self.mode = QComboBox()
         self.mode.addItems(["balanced", "accuracy"])
         self.mode.setCurrentText(cfg.mode)
@@ -548,10 +550,14 @@ class RecorderWindow(QMainWindow):
     def _selected_device(self):
         return self.device.currentData()
 
+    def _save_url(self) -> None:
+        save_last_url(self.url.text().strip())
+
     def start_recording(self) -> None:
         if self._client is not None:
             return
 
+        self._save_url()
         cfg = RecorderConfig(
             url=self.url.text().strip(),
             mode=self.mode.currentText(),

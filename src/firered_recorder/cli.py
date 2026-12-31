@@ -4,14 +4,17 @@ import argparse
 import asyncio
 import sys
 
-from .client import DEFAULT_URL, RecorderConfig
+from .client import RecorderConfig
 from .file_stream import stream_file
 from .logging_setup import setup_logging
+from .prefs import load_last_url, save_last_url
 
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="firered_recorder")
-    parser.add_argument("--url", default=DEFAULT_URL, help="Backend WebSocket URL")
+    parser.add_argument(
+        "--url", default=None, help="Backend WebSocket URL (defaults to last used)"
+    )
     parser.add_argument("--mode", default="balanced", choices=["balanced", "accuracy"])
     parser.add_argument("--lang", default="auto", choices=["auto", "zh", "yue", "en"])
     parser.add_argument(
@@ -31,8 +34,10 @@ def build_parser() -> argparse.ArgumentParser:
 def main(argv: list[str] | None = None) -> int:
     setup_logging()
     args = build_parser().parse_args(argv)
+    url = args.url or load_last_url()
+    save_last_url(url)
     cfg = RecorderConfig(
-        url=args.url,
+        url=url,
         mode=args.mode,
         lang=args.lang,
         output_script=args.output_script,

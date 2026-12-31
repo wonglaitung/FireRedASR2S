@@ -1,6 +1,6 @@
 # 灵枢-录音器（桌面录音转写器）
 
-> 版本：v2.17
+> 版本：v2.18
 > 目标：在本项目内做一个**独立桌面录音器**：麦克风录音 → WebSocket 推流 → 后端逐句返回文字 → 窗口内流式展示。
 
 ---
@@ -286,6 +286,7 @@ PYTHONPATH=src python3 -m firered_poc.server --config configs/app.yaml
 
 - 不要只拷贝 `FireRedRecorder.exe`；`_internal` 必须同目录。
 - 默认地址是 `ws://127.0.0.1:8000/ws`，前后端不同机时必须改成后端 LAN IP。
+- 录音器会记住最后一次使用的后端地址（QSettings，存于用户配置目录），下次打开自动填回；命令行 `--url` 覆盖并保存。
 - 录音器只含客户端；后端与模型仍在服务器。
 - 当前 exe 未签名；正式分发需做代码签名。
 
@@ -336,7 +337,7 @@ tests/gui/test_recorder_window.py
 | 检查 | 结果 |
 | --- | --- |
 | `ruff check .` | PASS |
-| `pytest` | **97 passed**（全仓库；含录音器协议、音频转换、GUI 冒烟、自动滚动、CSV 持久化、真实后端文件推流、3 连接上限） |
+| `pytest` | **99 passed**（全仓库；含录音器协议、音频转换、GUI 冒烟、自动滚动、CSV 持久化、真实后端文件推流、3 连接上限） |
 | GUI 冒烟 | offscreen 渲染 980×680 窗口，截图保存在本机临时目录（未入库） |
 | 文件模式 E2E | 真实后端返回 2 条 `final`：`昨天是MONDAY。` / `TODAY IS礼拜二。THE DAY AFTER TOMORROW是星期三。` |
 | GitHub Actions | `build-recorder` run `45915057637` 成功；artifact 约 103MB |
